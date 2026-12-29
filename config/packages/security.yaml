@@ -1,0 +1,27 @@
+security:
+    providers:
+        site_users:
+            id: App\Security\LegacyUserProvider
+    password_hashers:
+        App\Security\LegacyUser:
+            algorithm: bcrypt
+            cost: 13
+    firewalls:
+        dev:
+            pattern: ^/(_profiler|_wdt|css|js|images|icons)/
+            security: false
+        main:
+            lazy: true
+            provider: site_users
+            user_checker: App\Security\ActiveUserChecker
+            form_login:
+                login_path: site_login
+                check_path: site_login
+                enable_csrf: true
+                default_target_path: account
+            logout:
+                path: site_logout
+                target: site_home
+    access_control:
+        - { path: ^/account, roles: ROLE_USER }
+        - { path: ^/, roles: PUBLIC_ACCESS }

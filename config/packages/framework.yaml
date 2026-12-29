@@ -1,0 +1,6 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    session: true
+    csrf_protection: true
+    router:
+        default_uri: '%env(DEFAULT_URI)%'

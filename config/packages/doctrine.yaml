@@ -1,0 +1,5 @@
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+        server_version: '%env(MYSQL_SERVER_VERSION)%'
+        profiling_collect_backtrace: '%kernel.debug%'
