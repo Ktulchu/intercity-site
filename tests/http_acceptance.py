@@ -1,0 +1,186 @@
+"""HTTP regression against the isolated tests/compose.yaml stack only."""
+import datetime
+import html
+import http.cookiejar
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = 'http://127.0.0.1:8083'
+MAIL = 'http://127.0.0.1:8027'
+checks = 0
+
+
+def check(condition, name):
+    global checks
+    if not condition:
+        raise AssertionError(name)
+    checks += 1
+    print('PASS:', name, flush=True)
+
+
+class Client:
+    def __init__(self):
+        self.cookies = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(self.cookies))
+
+    def request(self, path, data=None):
+        request = urllib.request.Request(BASE + path, data=urllib.parse.urlencode(data).encode() if data is not None else None)
+        try:
+            response = self.opener.open(request, timeout=60)
+        except urllib.error.HTTPError as error:
+            response = error
+        body = response.read()
+        return response.status, body.decode('utf-8', errors='replace'), response.geturl(), response.headers
+
+
+def hidden(body, name):
+    for tag in re.findall(r'<input\b[^>]*>', body):
+        if re.search(r'\bname="' + re.escape(name) + '"', tag):
+            value = re.search(r'\bvalue="([^"]*)"', tag)
+            return html.unescape(value[1]) if value else ''
+    raise AssertionError('missing form input ' + name)
+
+
+def login(client, username='qa-partner', password='LocalTestOnly!234'):
+    status, body, _, _ = client.request('/login')
+    check(status == 200, 'login form')
+    return client.request('/login', {'_csrf_token': hidden(body, '_csrf_token'), '_username': username, '_password': password})
+
+
+def mail_messages():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(MAIL + '/api/v1/messages', timeout=10) as response:
+        return json.load(response)['messages']
+
+
+def mail_text(subject_fragment, recipient):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(10):
+        for message in mail_messages():
+            if subject_fragment in message['Subject'] and any(to['Address'] == recipient for to in message['To']):
+                with opener.open(MAIL + '/api/v1/message/' + message['ID'], timeout=10) as response:
+                    return json.load(response)['Text']
+        time.sleep(0.2)
+    raise AssertionError('Expected email not delivered: ' + subject_fragment)
+
+
+guest = Client()
+for path in ['/', '/home', '/contact', '/kontakty', '/pravila', '/ceny', '/sitemap', '/sitemap.xml', '/site/confidecial', '/signup', '/guest/create?type=2', '/steps/step1', '/guest/print']:
+    status, body, _, headers = guest.request(path)
+    check(status == 200, 'public route ' + path)
+    if path == '/':
+        check('/css/site.css' in body and '/images/InterCity.png' in body and 'guest-layout' in body, 'legacy layout and branding')
+    if path == '/sitemap.xml':
+        check('application/xml' in headers['Content-Type'] and '/raspisanie' not in body and '/oplata' not in body, 'sitemap scope')
+for path in ['/transfer/groupe', '/guest/pay?id=1', '/steps/pay?id=1', '/sberbank/default/create', '/guest/findreis', '/auxx/get-flight', '/raspisanie', '/oplata', '/admin', '/api/saldo']:
+    status, body, _, _ = guest.request(path)
+    check(status in [403, 404], 'excluded route ' + path)
+status, _, _, _ = guest.request('/guest/create?type=1')
+check(status == 404, 'group type not converted into individual')
+
+partner = Client()
+status, body, url, headers = login(partner)
+check(status == 200 and '/account' in url and 'TEST ONLY 10' in body, 'existing CRM account login')
+check('no-store' in headers.get('Cache-Control', ''), 'account private no-store')
+row101 = re.search(r'<tr>\s*<td>101\b.*?</tr>', body, re.S)
+check(row101 is not None and 'href=' not in row101[0] and 'Только чтение' in row101[0], 'historical group row has no actions')
+check('qa-other' not in body, 'no other-account details in list')
+for path in ['/transfer/update?id=103', '/transfer/ticket?id=103']:
+    check(partner.request(path)[0] == 404, 'IDOR blocked ' + path)
+check(partner.request('/transfer/update?id=102')[0] == 403, 'accepted edit blocked over HTTP')
+check(partner.request('/transfer/ticket?id=101')[0] == 404, 'no historical group ticket page')
+for username in ['qa-admin', 'qa-inactive', 'guest-system']:
+    other = Client()
+    status, body, url, _ = login(other, username)
+    check('/login' in url and 'Неверный' in body, 'disallowed identity ' + username)
+customer = Client()
+check('/account' in login(customer, 'qa-customer')[2], 'legacy customer account supported')
+
+flight = (datetime.datetime.now() + datetime.timedelta(days=6)).replace(hour=12, minute=0, second=0, microsecond=0).strftime('%Y-%m-%dT%H:%M')
+payload = {'booking[city1]':'996','booking[city2]':'1','booking[price_type]':'2','booking[pasenger]':'1','booking[flight_datetime]':flight,'booking[air]':'QA321','booking[adres1]':'Тестовая улица 1','booking[adres2]':'Тестовая остановка','booking[person]':'HTTP TEST PASSENGER','booking[phone]':'+70000000000','booking[email]':'http-guest@example.invalid','booking[policy]':'1','booking[passengers][0][name]':'HTTP TEST PASSENGER','booking[passengers][0][passport]':'TEST DOCUMENT','booking[passengers][0][phone]':'','booking[passengers][0][birthday]':'2000-01-01','booking[services][1]':'1'}
+status, body, _, _ = guest.request('/guest/create?type=2')
+token, nonce = hidden(body, '_token'), hidden(body, '_submission')
+check(guest.request('/guest/create?type=2', payload | {'_token':'invalid','_submission':nonce})[0] == 400, 'CSRF enforced')
+status, review, _, _ = guest.request('/guest/create?type=2', payload | {'_token':token, '_submission':nonce})
+check(status == 200 and '11000' in review and 'Подтверждение заявки' in review, 'real guest price preview')
+confirm = {'_token':hidden(review,'_token'),'_submission':hidden(review,'_submission'),'_preview':hidden(review,'_preview')}
+status, submitted, order_url, _ = guest.request('/guest/create?type=2', confirm)
+check(status == 200 and '/guest?order=' in order_url and 'Заявки получены' in submitted, 'guest request completed without checkout')
+booking_id = int(re.search(r'Заявка №(\d+)', submitted)[1])
+order_id = int(urllib.parse.parse_qs(urllib.parse.urlsplit(order_url).query)['order'][0])
+check('Оплатить' not in submitted and '/guest/pay' not in submitted, 'no payment UI')
+check(guest.request('/guest/create?type=2', confirm)[2] == order_url, 'HTTP double submit reuses result')
+check(Client().request('/guest/ticket?id=' + str(booking_id))[0] == 404, 'guest ticket needs order capability')
+status, body, _, headers = guest.request('/guest/ticket?id=' + str(booking_id))
+check(status == 200 and 'application/pdf' in headers.get('Content-Type','') and body.startswith('%PDF'), 'real PDF generation')
+
+recover = Client()
+_, body, _, _ = recover.request('/guest/print')
+status, body, _, _ = recover.request('/guest/print', {'_token':hidden(body,'_token'),'order_id':order_id,'email':'http-guest@example.invalid'})
+check(status == 200 and 'Код доступа' in body, 'guest access challenge delivered')
+text = mail_text('Код доступа', 'http-guest@example.invalid')
+code = re.search(r': (\d{6})', text)[1]
+status, body, url, _ = recover.request('/guest/print', {'_token':hidden(body,'_token'),'code':code})
+check(status == 200 and '/guest?order=' in url and 'HTTP TEST PASSENGER' in body, 'verified guest can recover own order')
+
+steps = Client()
+_, body, _, _ = steps.request('/steps/step1')
+route_fields = {key:value for key,value in payload.items() if key in ['booking[city1]','booking[city2]','booking[price_type]','booking[adres1]','booking[adres2]']}
+status, body, url, _ = steps.request('/steps/step1', route_fields | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission')})
+check(status == 200 and '/steps/step2' in url, 'legacy step 1 persists route')
+trip_fields = {key:value for key,value in payload.items() if key not in route_fields and key != 'booking[policy]'}
+status, body, url, _ = steps.request('/steps/step2', trip_fields | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission')})
+check(status == 200 and '/steps/step3' in url, 'legacy step 2 validates passengers and trip')
+status, review, _, _ = steps.request('/steps/step3', {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission'),'booking[policy]':'1'})
+check(status == 200 and '11000' in review, 'legacy step 3 previews server price')
+status, body, url, _ = steps.request('/steps/step3', {'_token':hidden(review,'_token'),'_submission':hidden(review,'_submission'),'_preview':hidden(review,'_preview')})
+check(status == 200 and '/guest?order=' in url, 'legacy stepped booking completes')
+
+_, body, _, _ = partner.request('/profile')
+profile = {'profile['+field+']':hidden(body,'profile['+field+']') for field in ['name','phone','email','company_name','inn','ogrn','boss','boss_name']}
+profile['profile[name]']='HTTP UPDATED PARTNER'
+status, body, _, _ = partner.request('/profile',profile | {'_token':hidden(body,'_token'),'profile[role]':'20','profile[price_type]':'2'})
+check(status == 200 and 'HTTP UPDATED PARTNER' in body, 'own profile changes persist')
+_, body, _, _ = partner.request('/user/payment')
+check('Сверка' in body, 'own financial statement rendered')
+_, body, _, _ = Client().request('/contact')
+contact = Client()
+_, body, _, _ = contact.request('/contact')
+status, body, _, _ = contact.request('/contact', {'_token':hidden(body,'_token'),'contact[name]':'HTTP TEST','contact[email]':'contact@example.invalid','contact[subject]':'HTTP CONTACT TEST','contact[body]':'TEST ONLY'})
+check(status == 200 and 'обращение принято' in body, 'contact form accepted')
+
+check('TEST ONLY' in mail_text('HTTP CONTACT TEST','office@example.invalid'), 'contact form delivered through SMTP')
+
+email = 'registration-' + str(time.time_ns()) + '@example.invalid'
+new = Client()
+_, body, _, _ = new.request('/signup')
+signup = {'_token':hidden(body,'_token'),'signup[name]':'HTTP TEST ORGANIZATION','signup[inn]':'0000000000','signup[ogrn]':'0000000000000','signup[phone]':'+70000000000','signup[email]':email,'signup[password]':'LocalTestOnly!234','signup[password_repeat]':'LocalTestOnly!234','signup[policy]':'1'}
+status, body, url, _ = new.request('/signup', signup)
+check(status == 200 and '/resend-verification-email' in url, 'partner registration and company persisted')
+text = mail_text('Подтверждение email', email)
+link = re.search(r'http://localhost:8083(/user/verify-email\?token=\S+)', text)[1]
+check(new.request(link)[0] == 200, 'verification link works')
+check('/login' in login(Client(), email)[2], 'verification alone does not activate partner')
+
+resetter = Client()
+_, body, _, _ = resetter.request('/user/password-reset')
+resetter.request('/user/password-reset', {'_token':hidden(body,'_token'),'email':'qa-other@example.invalid'})
+text = mail_text('Восстановление пароля', 'qa-other@example.invalid')
+link = re.search(r'http://localhost:8083(/user/reset-password\?token=\S+)', text)[1]
+_, body, _, _ = resetter.request(link)
+post = {'_token':hidden(body,'_token'),'password':'UpdatedLocalTest!234','password_repeat':'UpdatedLocalTest!234'}
+check('/login' in resetter.request(link,post)[2], 'legacy-compatible password reset')
+check(resetter.request(link,post)[0] == 422, 'password reset token consumed once')
+check('/account' in login(Client(),'qa-other','UpdatedLocalTest!234')[2], 'new password authenticates')
+
+for path in ['/manifest.webmanifest','/sw.js','/icons/icon-192.png','/icons/icon-512.png','/offline.html']:
+    check(guest.request(path)[0] == 200, 'PWA asset ' + path)
+_, sw, _, _ = guest.request('/sw.js')
+check("event.request.method!=='GET'" in sw and "url.search||!ASSETS.includes(url.pathname)" in sw and 'cache.put' not in sw, 'service worker caches only fixed static assets')
+check(guest.request('/.env')[0] in [403,404], 'environment file unavailable')
+check(guest.request('/javascript/Ko.php')[0] == 404, 'legacy PHP asset unavailable')
+print('Completed', checks, 'real HTTP assertions.', flush=True)
