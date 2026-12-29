@@ -1,0 +1,20 @@
+name: Site checks
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ctype, iconv, intl, pdo_mysql
+          coverage: none
+      - run: composer validate --no-check-publish
+      - run: composer install --no-interaction --prefer-dist
+      - run: find src public/index.php bin/console config/bundles.php -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - run: php bin/console lint:container
+      - run: php bin/console debug:router
