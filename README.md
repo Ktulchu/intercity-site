@@ -23,18 +23,18 @@ docker compose up -d
 # http://localhost:8081
 ```
 
-The site Docker Compose **does not start its own MySQL**. Reuse the CRM development database via `host.docker.internal:<published CRM mysql port>`; alternatively attach both stacks to one shared Docker network and use its service alias. CRM's original compose file does not publish MySQL, so configure an explicit dev-only port before using the example DATABASE_URL. Do not copy production credentials to the site repository.
+The site Docker Compose **does not start its own MySQL**. Reuse the CRM development database via `host.docker.internal:<published CRM mysql port>`; alternatively attach both stacks to one shared Docker network and use its service alias. CRM's original compose file does not publish MySQL, so configure an explicit dev-only port before using the example DATABASE_URL. Set the correct value in `.env.local`, which Symfony reads inside the mounted container; Docker Compose must not override it. Do not copy production credentials to the site repository.
 
 ## Implemented
 
 - Public landing page, separate responsive layout, and login using CRM `user` table (`username`, `password_hash`, `status`).
-- Separate security firewall and account route; all CRM administrative roles are ignored by this website.
+- Separate security firewall and account route; only legacy role `9` (customer) is accepted; CRM administrative and partner accounts are excluded. This remains a pilot identity model, not verified passenger ownership.
 - Account page sends `Cache-Control: private, no-store`.
 - PWA manifest, SVG icon, install prompt, service worker caching **only public static assets**, never personal account pages.
 
 ## Remaining before launch
 
-1. Confirm how *passengers* authenticate: CRM's `user` table currently mixes customer, partner and administrator legacy roles, so the pilot login is **not proof** of passenger account design. Restrict allowed roles or establish separate customer identity before exposing to real users.
+1. Confirm how *passengers* authenticate: CRM's `user` table distinguishes legacy roles 9 (customer), 10 (partner), 20 (administrator). The login currently allows role 9 only, but this is **not proof** of passenger ownership: verify identity and customer/order links before exposing it publicly.
 2. Inventory existing public frontend, endpoints and bookings from the deployed site; port **only** selected pages/forms, not CRM admin code.
 3. Link trips to authenticated customer via an audited owner relation, validate IDOR prevention; add booking, trips, ticket and payment features only afterward.
 4. Check production MySQL 5.7.13 compatibility, data schemas, session isolation, security boundaries and secure HTTPS deployment.
@@ -43,4 +43,4 @@ The site Docker Compose **does not start its own MySQL**. Reuse the CRM developm
 
 ### Important
 
-This repository is a **starter**, not a production-ready migration. Do not deploy it publicly with the permissive legacy `ROLE_USER` access until customer identity and ownership rules are resolved. It does not write to the database, and no existing frontend or business logic has yet been copied.
+This repository is a **starter**, not a production-ready migration. Do not deploy it publicly with the pilot legacy role-9 account access until customer identity and ownership rules are resolved. It does not write to the database, and no existing frontend or business logic has yet been copied.
