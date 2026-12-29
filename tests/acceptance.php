@@ -61,6 +61,9 @@ rejects(fn()=>$booking->cancel(101,$user,[]),'group historical cancellation bloc
 $booking->cancel($created['id'],$user,[]);check((int)$repo->owned($created['id'],$user)['status']===0&&count($repo->passengers($created['id']))===1,'cancellation is soft, passenger history preserved');
 $registry=new SubmissionRegistry(dirname(__DIR__).'/var/test/submissions');$token=bin2hex(random_bytes(32));$calls=0;
 $first=$registry->run('qa',$token,function()use(&$calls){++$calls;return ['id'=>123];});$repeat=$registry->run('qa',$token,function()use(&$calls){++$calls;return ['id'=>456];});check($calls===1&&$first['id']===$repeat['id'],'repeated submit does not repeat business operation');
+$uncertainToken=bin2hex(random_bytes(32));
+try { $registry->run('qa',$uncertainToken,fn()=>throw new RuntimeException('Deliberate unknown outcome.')); } catch (RuntimeException) {}
+rejects(fn()=>$registry->run('qa',$uncertainToken,fn()=>['id'=>999]),'uncertain transaction outcome cannot be blindly replayed');
 check($payments===$db->fetchAllAssociative('SELECT * FROM payments ORDER BY payment_id'),'financial records unchanged');
 $clean=$catalog->html('<p>Информация</p><p><a href="/transfer/groupe">Групповой</a></p><script>alert(1)</script><a href="/guest/pay?id=1">Банк</a>');
 check(!str_contains($clean,'script')&&!str_contains($clean,'groupe')&&!str_contains($clean,'/guest/pay'),'CMS content removes scripts and excluded links');
