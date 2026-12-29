@@ -8,8 +8,6 @@ services:
       - ./:/var/www/html
     environment:
       APP_ENV: dev
-      DATABASE_URL: ${DATABASE_URL:-}
-      MYSQL_SERVER_VERSION: ${MYSQL_SERVER_VERSION:-8.0.46}
     extra_hosts:
       - "host.docker.internal:host-gateway"
   nginx:
