@@ -1,0 +1,9 @@
+services:
+  php:
+    networks:
+      - default
+      - crm
+networks:
+  crm:
+    external: true
+    name: ${CRM_NETWORK:-intercity44crm_default}
