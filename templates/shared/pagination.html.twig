@@ -1,0 +1,1 @@
+{% if total>20 %}<nav aria-label="Страницы"><ul class="pagination">{% if page>1 %}<li><a href="?page={{ page-1 }}&amp;q={{ query|default('')|url_encode }}">Предыдущая</a></li>{% endif %}<li class="active"><span>{{ page }}</span></li>{% if page*20<total %}<li><a href="?page={{ page+1 }}&amp;q={{ query|default('')|url_encode }}">Следующая</a></li>{% endif %}</ul></nav>{% endif %}

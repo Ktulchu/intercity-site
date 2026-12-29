@@ -1,28 +1,28 @@
 <?php
 namespace App\Controller;
-use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\HttpFoundation\RedirectResponse;
+use App\Http\PageResponder;
+use App\Repository\PublicCatalog;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
-use Twig\Environment;
-final class SiteController
+
+final class SiteController extends AbstractController
 {
     #[Route('/', name: 'site_home', methods: ['GET'])]
-    public function home(Environment $twig): Response { return new Response($twig->render('site/home.html.twig')); }
-    #[Route('/login', name: 'site_login', methods: ['GET', 'POST'])]
-    public function login(Environment $twig, AuthenticationUtils $auth, Security $security): Response
+    #[Route('/home', name: 'site_home_legacy', methods: ['GET'])]
+    public function home(PageResponder $pages, PublicCatalog $catalog): Response
     {
-        if ($security->getUser()) { return new RedirectResponse('/account'); }
-        return new Response($twig->render('site/login.html.twig', ['last_username' => $auth->getLastUsername(), 'error' => $auth->getLastAuthenticationError()]));
+        return $pages->render('site/home.html.twig', ['content' => $catalog->home()]);
     }
-    #[Route('/account', name: 'account', methods: ['GET'])]
-    public function account(Environment $twig): Response
+    #[Route('/login', name: 'site_login', methods: ['GET', 'POST'])]
+    #[Route('/user/login', name: 'site_login_legacy', methods: ['GET', 'POST'])]
+    #[Route('/auth/login', name: 'site_login_auth', methods: ['GET'])]
+    public function login(PageResponder $pages, AuthenticationUtils $auth): Response
     {
-        $response = new Response($twig->render('site/account.html.twig'));
-        $response->headers->set('Cache-Control', 'private, no-store');
-        return $response;
+        if ($this->getUser()) { return $this->redirectToRoute('account'); }
+        return $pages->render('site/login.html.twig', ['last_username' => $auth->getLastUsername(), 'error' => $auth->getLastAuthenticationError()]);
     }
     #[Route('/logout', name: 'site_logout', methods: ['POST'])]
-    public function logout(): void { throw new \LogicException('Intercepted by Symfony security firewall.'); }
+    public function logout(): void { throw new \LogicException('Intercepted by security.'); }
 }
