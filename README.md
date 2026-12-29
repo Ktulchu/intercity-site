@@ -2,6 +2,12 @@
 
 Separate public website and passenger account for the existing Intercity CRM.
 
+## Migration audit (2026-12-29)
+
+The legacy source has been inventoried before implementation. See the [Russian audit report](docs/legacy-audit.md), [Symfony 7.4 migration plan](docs/migration-plan.md), [route register](docs/audit/route-register.csv), and [read-only schema preflight](docs/audit/schema-preflight.sql). The report records CRM master at `4140241588275a4671c45a323b20e9dace09b209` and distinguishes confirmed source behavior from production checks still required. Application behavior has not been changed by this audit.
+
+Updated scope: individual transfers only; no online payments or group transfer pages, forms, calculators, handlers, APIs, components, menu entries or links. Existing group bookings may appear only as read-only rows in the owner's general history, without actions or dedicated pages. CRM functionality, schema and historical data remain unchanged. The updated plan covers the remaining public scenarios and preserves their design.
+
 ## Compatibility
 
 - PHP >= 8.3, Symfony 7.4.* (same declared Symfony line as `Ktulchu/intercity` CRM).
@@ -36,7 +42,7 @@ The site Docker Compose **does not start its own MySQL**. Reuse the CRM developm
 
 1. Confirm how *passengers* authenticate: CRM's `user` table distinguishes legacy roles 9 (customer), 10 (partner), 20 (administrator). The login currently allows role 9 only, but this is **not proof** of passenger ownership: verify identity and customer/order links before exposing it publicly.
 2. Inventory existing public frontend, endpoints and bookings from the deployed site; port **only** selected pages/forms, not CRM admin code.
-3. Link trips to authenticated customer via an audited owner relation, validate IDOR prevention; add booking, trips, ticket and payment features only afterward.
+3. Link trips to the authenticated owner via an audited relation and validate IDOR prevention; then add individual bookings, history and tickets. Online payments and group transfer functionality are excluded.
 4. Check production MySQL 5.7.13 compatibility, data schemas, session isolation, security boundaries and secure HTTPS deployment.
 5. Generate 192x192 and 512x512 PNG icons and test PWA installability and mobile layout on Android/iOS. Currently SVG icon is a placeholder.
 6. Run `composer validate`, PHP lint, Symfony container/router and functional/security tests in a working PHP environment.
