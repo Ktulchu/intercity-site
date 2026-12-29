@@ -9,7 +9,7 @@ final class LegacyUserProvider implements UserProviderInterface
     public function __construct(private readonly Connection $connection) {}
     public function loadUserByIdentifier(string $identifier): UserInterface
     {
-        $row = $this->connection->fetchAssociative('SELECT id, username, password_hash, name, status, role FROM `user` WHERE username = :username LIMIT 1', ['username' => $identifier]);
+        $row = $this->connection->fetchAssociative('SELECT id, username, password_hash, name, status, role FROM `user` WHERE username = :username AND role = :role LIMIT 1', ['username' => $identifier, 'role' => 9]);
         if (!$row) { throw new UserNotFoundException('Пользователь не найден.'); }
         return new LegacyUser((int)$row['id'], (string)$row['username'], (string)$row['password_hash'], (string)($row['name'] ?: $row['username']), (int)$row['status'], (int)$row['role']);
     }
