@@ -1,5 +1,5 @@
 services:
-  php:
+  site_php:
     networks:
       - default
       - crm

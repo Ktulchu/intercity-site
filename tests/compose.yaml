@@ -27,6 +27,8 @@ services:
     environment:
       APP_ENV: test
       APP_DEBUG: '0'
+      COMPOSER_HOME: /tmp/composer
+      COMPOSER_ROOT_VERSION: dev-main
       APP_SECRET: isolated-qa-only-secret-not-for-production
       DEFAULT_URI: http://localhost:8083
       DATABASE_URL: mysql://site_qa:qa-only-password@mysql:3306/site_qa?charset=utf8mb4

@@ -1,0 +1,19 @@
+# Optional read-only runtime for verifying simultaneous site/CRM launch when
+# the CRM PHP container is absent. Existing CRM source/config are never changed.
+services:
+  crm_php_preview:
+    profiles: [crm-preview]
+    image: intercity44crm-php:latest
+    working_dir: /var/www/html
+    command: ['sh', '-c', 'chown -R www-data:www-data /var/www/html/var && exec php-fpm']
+    volumes:
+      - ${CRM_DIRECTORY:-../intercity44.crm}:/var/www/html:ro
+      - crm_preview_runtime:/var/www/html/var
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+    networks:
+      crm:
+        aliases: [php]
+volumes:
+  crm_preview_runtime:
