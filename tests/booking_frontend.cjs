@@ -9,8 +9,8 @@ function setup(from='996',to='1') {
   const elements={}, events={}, pending=[], timers=new Map();let sequence=0;
   const element=(value='')=>({value,hidden:false,required:false,style:{},dataset:{},listeners:{},textContent:'',
     addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(){return [];}});
-  for(const [id,value] of Object.entries({city1:from,city2:to,flight_datetime:'2027-01-02T02:00',out:'old',arrival:'old',price_type:'2','vehicle-label':'',pasenger:'1'})) elements['booking-'+id]=element(value);
-  for(const id of ['individual-booking','booking-transfer-times','time-message','quote-message']) elements[id]=element();
+  for(const [id,value] of Object.entries({city1:from,city2:to,flight_datetime:'2027-01-02T02:00',out:'old',arrival:'old',price_type:'2','vehicle-label':'','vehicle-name':'','passenger-summary':'',pasenger:'1'})) elements['booking-'+id]=element(value);
+  for(const id of ['individual-booking','booking-transfer-times','time-message','quote-message','quote-error']) elements[id]=element();
   const service=element('0');
   elements['individual-booking'].querySelectorAll=selector=>selector.startsWith('[name^=')?[service]:[];
   const document={getElementById:id=>elements[id]||null,querySelector:()=>null,
@@ -31,6 +31,8 @@ test('CRM class threshold and full passenger range override the hidden client ve
     s.elements['booking-price_type'].value='3';s.change('pasenger',count);
     assert.equal(s.elements['booking-price_type'].value,type);
     assert.equal(s.elements['booking-vehicle-label'].value,name);
+    assert.equal(s.elements['booking-vehicle-name'].textContent,name);
+    assert.equal(s.elements['booking-passenger-summary'].textContent,'Пассажиров: '+count);
     assert.equal(s.elements['booking-pasenger'].max,'99');
   }
   s.change('pasenger','100');assert.equal(s.elements['booking-pasenger'].value,'99');
@@ -47,6 +49,7 @@ test('automatic directions hide controls but preserve enabled named inputs; manu
 test('time and price start in parallel; changing input immediately clears stale values and aborts both requests',async()=>{
   const s=setup();s.flush();assert.equal(s.pending.length,2);
   await reply(s.pending[0],{out:'2027-01-01T17:00',arrival:'2027-01-01T23:00'});
+  assert.equal(s.elements['time-message'].textContent,'');
   await reply(s.pending[1],{price:10000});
   s.change('flight_datetime','2027-01-03T03:00');
   assert.equal(s.elements['booking-out'].value,'');
@@ -88,16 +91,20 @@ test('API failure clears automatic values and allows server review; passenger ch
   await reply(s.pending[0],{error:'failure'},false);await reply(s.pending[1],{error:'Нет тарифа'},false);
   assert.equal(s.elements['booking-out'].value,'');
   assert.ok(s.elements['time-message'].textContent.includes('сервером'));
-  assert.ok(s.elements['quote-message'].textContent.includes('Нет тарифа'));
+  assert.equal(s.elements['quote-message'].textContent,'Стоимость уточняется');
+  assert.ok(s.elements['quote-error'].textContent.includes('Нет тарифа'));
+  assert.equal(s.elements['quote-error'].hidden,false);
   // There is no client-side submit lock; a POST always reaches server validation.
   assert.equal(s.elements['individual-booking'].listeners.submit,undefined);
   s.change('pasenger','5');s.service.listeners.input();s.flush();
+  assert.equal(s.elements['quote-error'].hidden,true);
   const params=new URL(s.pending.at(-1).url,'http://test').searchParams;
   assert.equal(params.has('type'),false);assert.equal(params.get('passenger'),'5');assert.equal(s.elements['booking-price_type'].value,'4');
   const offline=setup();offline.flush();offline.pending.forEach(r=>r.reject(new Error('Network unavailable')));await tick();
   assert.equal(offline.elements['booking-out'].value,'');
   assert.ok(offline.elements['time-message'].textContent.includes('сервером'));
-  assert.ok(offline.elements['quote-message'].textContent.includes('перед подтверждением'));
+  assert.equal(offline.elements['quote-message'].textContent,'Стоимость уточняется');
+  assert.ok(offline.elements['quote-error'].textContent.includes('перед подтверждением'));
 });
 
 test('service worker revalidates fixed assets, bypasses API/versioned URLs/POST and removes old caches',async()=>{

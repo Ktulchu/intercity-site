@@ -36,6 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (vehicle) vehicle.value=number<=3?'2':'4';
     const label=get('vehicle-label');
     if (label) label.value=number<=3?'Легковой автомобиль':'Микроавтобус';
+    const name=get('vehicle-name'), summary=get('passenger-summary');
+    if (name) name.textContent=label.value;
+    if (summary) summary.textContent='Пассажиров: '+number;
     form.querySelectorAll('[data-passenger]').forEach(row=>{ const active=Number(row.dataset.passenger)<Number(count?.value||1);row.hidden=!active;row.querySelectorAll('input').forEach(input=>input.disabled=!active); });
   };
   const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return ['1','996'].includes(a)&&['1','996'].includes(b)&&a!==b;};
@@ -51,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(label) label.textContent=automaticTime()?(get('city1').value==='1'?'Дата и время прилёта (Москва)':'Дата и время вылета (Москва)'):'Дата и время авиарейса (Москва)';
   };
   let timer, quoteAbort, timeAbort, revision=0;
-  const timeMessage=document.getElementById('time-message'), quoteMessage=document.getElementById('quote-message');
+  const timeMessage=document.getElementById('time-message'), quoteMessage=document.getElementById('quote-message'), quoteError=document.getElementById('quote-error');
   const recalculate=async(current)=>{
     if (!get('flight_datetime')?.value || !get('city1') || !get('city2') || current!==revision) return;
     const common={city1:get('city1').value,city2:get('city2').value};
@@ -72,14 +75,18 @@ document.addEventListener('DOMContentLoaded', () => {
       request('/guest/setcartime',{...common,dateair:date},timeAbort,result=>{
         if(!result.out || !result.arrival) throw new Error('Не удалось рассчитать время.');
         get('out').value=result.out;get('arrival').value=result.arrival;
-        timeMessage.textContent='Время рассчитано по авиарейсу (Москва).';
+        timeMessage.textContent='';
       },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
     }
     quoteAbort=new AbortController();
     request('/guest/setprice',{...common,passenger:count?.value||'1',date},quoteAbort,result=>{
       if(!Number.isFinite(Number(result.price))) throw new Error('Не удалось рассчитать стоимость.');
-      quoteMessage.textContent='Стоимость поездки: '+result.price+' ₽';
-    },error=>{quoteMessage.textContent=error.message+' Стоимость будет проверена перед подтверждением.';});
+      quoteMessage.textContent=result.price+' ₽';
+    },error=>{
+      quoteMessage.textContent='Стоимость уточняется';
+      quoteError.textContent=error.message+' Стоимость будет проверена перед подтверждением.';
+      quoteError.hidden=false;
+    });
   };
   let previousRoute=[get('city1')?.value,get('city2')?.value].join(':');
   const schedule=()=>{
@@ -90,7 +97,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if(automaticTime() || route!==previousRoute) {get('out').value='';get('arrival').value='';}
     previousRoute=route;
     timeMessage.textContent=automaticTime()?(get('flight_datetime').value?'Рассчитываем время…':'Укажите дату и время авиарейса.'):'Укажите время отправления и прибытия вручную.';
-    quoteMessage.textContent=get('flight_datetime').value?'Рассчитываем стоимость…':'Стоимость рассчитывается по дате поездки';
+    quoteMessage.textContent=get('flight_datetime').value?'Рассчитываем…':'Стоимость уточняется';
+    quoteError.textContent='';quoteError.hidden=true;
     const current=revision;timer=setTimeout(()=>recalculate(current),250);
   };
   ['city1','city2','flight_datetime','pasenger'].forEach(id=>['input','change'].forEach(event=>get(id)?.addEventListener(event,schedule)));
