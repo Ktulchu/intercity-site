@@ -1,6 +1,6 @@
 'use strict';
 document.addEventListener('DOMContentLoaded', () => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => { document.documentElement.dataset.pwaState='ready'; }).catch(() => { document.documentElement.dataset.pwaState='unavailable'; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'}).then(() => navigator.serviceWorker.ready).then(() => { document.documentElement.dataset.pwaState='ready'; }).catch(() => { document.documentElement.dataset.pwaState='unavailable'; });
   let installPrompt;
   const install = document.getElementById('pwa-install');
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; if (install) install.hidden = false; });
@@ -38,28 +38,64 @@ document.addEventListener('DOMContentLoaded', () => {
   const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return ['1','996'].includes(a)&&['1','996'].includes(b)&&a!==b;};
   const syncTimeFields=()=>{
     const row=document.getElementById('booking-transfer-times');
-    if(row && document.body.classList.contains('user-layout')) {
+    if(row) {
       const automatic=automaticTime();
       row.hidden=automatic;
       row.style.display=automatic?'none':'';
+      ['out','arrival'].forEach(id=>{get(id).required=!automatic;});
     }
+    const label=document.querySelector('label[for="booking-flight_datetime"]');
+    if(label) label.textContent=automaticTime()?(get('city1').value==='1'?'Дата и время прилёта (Москва)':'Дата и время вылета (Москва)'):'Дата и время авиарейса (Москва)';
   };
-  let timer, quoteAbort, timeAbort;
-  const recalculate=async()=>{
-    if (!get('flight_datetime')?.value || !get('city1') || !get('city2')) return;
+  let timer, quoteAbort, timeAbort, revision=0;
+  const timeMessage=document.getElementById('time-message'), quoteMessage=document.getElementById('quote-message');
+  const recalculate=async(current)=>{
+    if (!get('flight_datetime')?.value || !get('city1') || !get('city2') || current!==revision) return;
     const common={city1:get('city1').value,city2:get('city2').value};
     const date=get('flight_datetime').value;
-    if ([common.city1,common.city2].every(c=>['1','996'].includes(c)) && common.city1!==common.city2) {
-      timeAbort?.abort();timeAbort=new AbortController();
-      try {const response=await fetch('/guest/setcartime?'+new URLSearchParams({...common,dateair:date}),{signal:timeAbort.signal,credentials:'same-origin'});const result=await response.json();if(response.ok){get('out').value=result.out;get('arrival').value=result.arrival;document.getElementById('time-message').textContent='Время рассчитано по авиарейсу (Москва).';}else document.getElementById('time-message').textContent=result.error;} catch(error){if(error.name!=='AbortError')document.getElementById('time-message').textContent='Не удалось рассчитать время. Повторите попытку.';}
-    } else {document.getElementById('time-message').textContent='Для этого направления укажите время отправления и прибытия вручную.';}
-    quoteAbort?.abort();quoteAbort=new AbortController();
-    try {const response=await fetch('/guest/setprice?'+new URLSearchParams({...common,type:vehicle.value,passenger:count?.value||'1',date}),{signal:quoteAbort.signal,credentials:'same-origin'});const result=await response.json();document.getElementById('quote-message').textContent=response.ok?'Стоимость поездки: '+result.price+' ₽':result.error;}catch(error){if(error.name!=='AbortError')document.getElementById('quote-message').textContent='Стоимость будет проверена перед отправкой.';}
+    // Both requests use the same snapshot and run independently. Abort alone is
+    // insufficient: a response may already be decoding when the form changes.
+    const request=async(url,params,controller,success,failure)=>{
+      try {
+        const response=await fetch(url+'?'+new URLSearchParams(params),{signal:controller.signal,credentials:'same-origin',cache:'no-store'});
+        const result=await response.json();
+        if(current!==revision) return;
+        if(!response.ok) throw new Error(result.error||'Не удалось выполнить расчёт.');
+        success(result);
+      } catch(error) {if(current===revision && error.name!=='AbortError') failure(error);}
+    };
+    if(automaticTime()) {
+      timeAbort=new AbortController();
+      request('/guest/setcartime',{...common,dateair:date},timeAbort,result=>{
+        if(!result.out || !result.arrival) throw new Error('Не удалось рассчитать время.');
+        get('out').value=result.out;get('arrival').value=result.arrival;
+        timeMessage.textContent='Время рассчитано по авиарейсу (Москва).';
+      },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
+    }
+    quoteAbort=new AbortController();
+    request('/guest/setprice',{...common,type:vehicle.value,passenger:count?.value||'1',date},quoteAbort,result=>{
+      if(!Number.isFinite(Number(result.price))) throw new Error('Не удалось рассчитать стоимость.');
+      quoteMessage.textContent='Стоимость поездки: '+result.price+' ₽';
+    },error=>{quoteMessage.textContent=error.message+' Стоимость будет проверена перед подтверждением.';});
   };
-  const schedule=()=>{syncTimeFields();passengers();clearTimeout(timer);timer=setTimeout(recalculate,250);};
-  ['city1','city2','flight_datetime','price_type','pasenger'].forEach(id=>get(id)?.addEventListener('change',schedule));
+  let previousRoute=[get('city1')?.value,get('city2')?.value].join(':');
+  const schedule=()=>{
+    ++revision;clearTimeout(timer);timeAbort?.abort();quoteAbort?.abort();
+    syncTimeFields();passengers();
+    if(!get('flight_datetime')) return;
+    const route=[get('city1').value,get('city2').value].join(':');
+    if(automaticTime() || route!==previousRoute) {get('out').value='';get('arrival').value='';}
+    previousRoute=route;
+    timeMessage.textContent=automaticTime()?(get('flight_datetime').value?'Рассчитываем время…':'Укажите дату и время авиарейса.'):'Укажите время отправления и прибытия вручную.';
+    quoteMessage.textContent=get('flight_datetime').value?'Рассчитываем стоимость…':'Стоимость рассчитывается по дате поездки';
+    const current=revision;timer=setTimeout(()=>recalculate(current),250);
+  };
+  ['city1','city2','flight_datetime','price_type','pasenger'].forEach(id=>['input','change'].forEach(event=>get(id)?.addEventListener(event,schedule)));
+  form.querySelectorAll('[name^="booking[services]"]').forEach(input=>input.addEventListener('input',schedule));
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
-  syncTimeFields(); passengers(); if (get('flight_datetime')?.value) recalculate();
+  // Submitting during calculation is safe: POST always recalculates on the server
+  // and shows a review before the final confirmation, including after API errors.
+  schedule();
 });
 
 // Reveal collapsed passenger fields before native validation focuses them.

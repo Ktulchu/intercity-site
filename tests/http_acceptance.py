@@ -48,7 +48,10 @@ def hidden(body, name):
 def login(client, username='qa-partner', password='LocalTestOnly!234'):
     status, body, _, _ = client.request('/login')
     check(status == 200, 'login form')
-    return client.request('/login', {'_csrf_token': hidden(body, '_csrf_token'), '_username': username, '_password': password})
+    result = client.request('/login', {'_csrf_token': hidden(body, '_csrf_token'), '_username': username, '_password': password})
+    # The account redesign sends a fresh login to the home page. Verify the
+    # authenticated account explicitly rather than depending on that redirect.
+    return client.request('/account') if urllib.parse.urlsplit(result[2]).path == '/' else result
 
 
 def mail_messages():
@@ -86,8 +89,8 @@ partner = Client()
 status, body, url, headers = login(partner)
 check(status == 200 and '/account' in url and 'TEST ONLY 10' in body, 'existing CRM account login')
 check('no-store' in headers.get('Cache-Control', ''), 'account private no-store')
-row101 = re.search(r'<tr>\s*<td>101\b.*?</tr>', body, re.S)
-check(row101 is not None and 'href=' not in row101[0] and 'Только чтение' in row101[0], 'historical group row has no actions')
+row101 = next((row for row in re.findall(r'<tr>.*?</tr>', body, re.S) if re.search(r'<strong class="account-order-id">№ 101</strong>', row)), None)
+check(row101 is not None and 'href=' not in row101 and 'Только чтение' in row101, 'historical group row has no actions')
 check('qa-other' not in body, 'no other-account details in list')
 for path in ['/transfer/update?id=103', '/transfer/ticket?id=103']:
     check(partner.request(path)[0] == 404, 'IDOR blocked ' + path)
@@ -102,6 +105,31 @@ check('/account' in login(customer, 'qa-customer')[2], 'legacy customer account 
 
 flight = (datetime.datetime.now() + datetime.timedelta(days=6)).replace(hour=12, minute=0, second=0, microsecond=0).strftime('%Y-%m-%dT%H:%M')
 payload = {'booking[city1]':'996','booking[city2]':'1','booking[price_type]':'2','booking[pasenger]':'1','booking[flight_datetime]':flight,'booking[air]':'QA321','booking[adres1]':'Тестовая улица 1','booking[adres2]':'Тестовая остановка','booking[person]':'HTTP TEST PASSENGER','booking[phone]':'+70000000000','booking[email]':'http-guest@example.invalid','booking[policy]':'1','booking[passengers][0][name]':'HTTP TEST PASSENGER','booking[passengers][0][passport]':'TEST DOCUMENT','booking[passengers][0][phone]':'','booking[passengers][0][birthday]':'2000-01-01','booking[services][1]':'1'}
+for from_city, to_city, anchor, out, arrival in [
+    (996, 1, '2027-01-01T02:00', '2026-12-31T17:00', '2026-12-31T23:00'),
+    (1, 996, '2027-01-31T23:30', '2027-02-01T00:30', '2027-02-01T06:30'),
+]:
+    status, result, _, headers = partner.request('/guest/setcartime?' + urllib.parse.urlencode({'city1':from_city,'city2':to_city,'dateair':anchor}))
+    check(status == 200 and json.loads(result) == {'out':out,'from':arrival,'arrival':arrival}, 'time API direction and date rollover ' + str(from_city))
+    check('no-store' in headers.get('Cache-Control', ''), 'time API is never cached')
+for query in [{'city1':1,'city2':1,'dateair':flight}, {'city1':2530,'city2':1,'dateair':flight}, {'city1':996,'city2':1,'dateair':'invalid'}]:
+    check(partner.request('/guest/setcartime?' + urllib.parse.urlencode(query))[0] == 422, 'time API rejects invalid/manual input ' + str(query))
+for client, retail_car in [(partner,10000),(customer,11000),(guest,11000)]:
+    for vehicle, passengers, price in [(2,1,retail_car),(2,4,retail_car),(3,5,13000),(4,8,16000)]:
+        for from_city,to_city in [(996,1),(1,996)]:
+            query = {'city1':from_city,'city2':to_city,'date':flight,'type':vehicle,'passenger':passengers}
+            status, result, _, headers = client.request('/guest/setprice?' + urllib.parse.urlencode(query))
+            check(status == 200 and json.loads(result)['price'] == price and 'no-store' in headers.get('Cache-Control',''), 'quote API role/vehicle/capacity/direction ' + str(query))
+for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {'city1':996,'city2':1,'type':2,'passenger':5,'date':flight}]:
+    check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/capacity')
+_, body, _, _ = partner.request('/transfer/individual')
+check(re.search(r'id="booking-transfer-times"\s+hidden style="display:none"', body) is not None, 'automatic time row hidden in server HTML before JavaScript')
+check('/js/public.js?v=booking-20261230' in body, 'versioned script bypasses previous service worker cache')
+check('no-cache' in guest.request('/js/public.js?v=booking-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
+status, preview, _, _ = partner.request('/transfer/individual', payload | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission'),'booking[out]':'','booking[arrival]':''})
+check(status == 200 and 'Стоимость: 10000 ₽' in preview and 'Проверьте заявку' in preview, 'submit before async time/price completes reaches server review')
+_, body, _, _ = partner.request('/transfer/individual?city=2530')
+check(re.search(r'id="booking-transfer-times"\s*>', body) is not None, 'manual route visible in server HTML')
 status, body, _, _ = guest.request('/guest/create?type=2')
 token, nonce = hidden(body, '_token'), hidden(body, '_submission')
 check(guest.request('/guest/create?type=2', payload | {'_token':'invalid','_submission':nonce})[0] == 400, 'CSRF enforced')

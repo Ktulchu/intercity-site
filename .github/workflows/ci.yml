@@ -20,6 +20,10 @@ jobs:
       - run: php bin/console lint:twig templates
       - run: php bin/console debug:router
       - run: php tests/mail_delivery.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/booking_frontend.cjs
   mysql57:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -45,6 +49,7 @@ jobs:
       - run: docker compose -f tests/compose.yaml up -d --wait
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/acceptance.php
+      - run: docker compose -f tests/compose.yaml exec -T php php tests/booking_regression.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/mail_delivery.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
       - run: docker compose -f tests/compose.yaml exec -T --user www-data php php bin/console cache:clear --env=test

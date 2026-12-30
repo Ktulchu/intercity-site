@@ -85,7 +85,7 @@ final class BookingController extends AbstractController
                     return $this->pages->render('booking/review.html.twig',['data'=>$data,'summary'=>$prepared['values'],'passengers'=>$prepared['passengers'],'preview'=>$preview,'errors'=>$errors]);
                 }
                 $orderId=!$user?$session->get('current_guest_order'):null;
-                $result=$this->submissions->run($context,$nonce,fn()=>$this->booking->save($data,$user,$orderId,$editId,$version));
+                $result=$this->submissions->run($context,$nonce,fn()=>$this->booking->save($data,$user,$orderId,$editId,$version,$quote));
                 if (!$user) { $allowed=$this->allowed($r);$allowed[]=$result['order_id'];$session->set('guest_orders',array_values(array_unique($allowed)));$session->set('current_guest_order',$result['order_id']); }
                 $completed[$nonce]=['context'=>$context,'result'=>$result];$session->set('booking_completed',array_slice($completed,-10,null,true));$session->remove('booking_draft');
                 if (empty($result['replayed'])) {
@@ -135,6 +135,8 @@ final class BookingController extends AbstractController
             }
             $date=IndividualTransferTime::parse((string)$r->query->get('date',''));if (!$date) { throw new \DomainException('Укажите дату и время авиарейса.'); }
             $type=$r->query->getInt('type',2);$user=$this->identity();
+            $cityIds=array_map('intval',array_column($this->catalog->cities(),'id_city'));
+            if (!in_array($r->query->getInt('city1'),$cityIds,true) || !in_array($r->query->getInt('city2'),$cityIds,true)) { throw new \DomainException('Выберите действующие направления.'); }
             $result=$this->pricing->quote($r->query->getInt('city1'),$r->query->getInt('city2'),$type,$r->query->getInt('passenger',1),$date->getTimestamp(),$user?->priceType??2,$user?->legacyRole===10?$user->id:null);
             return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2']]);
         } catch (\DomainException $e) { return $this->json(['error'=>$e->getMessage()],422); }
