@@ -1,0 +1,26 @@
+{% set current = app.request.pathInfo %}
+<header class="account-topbar">
+    <button class="account-menu-toggle" type="button" data-toggle="collapse" data-target="#account-nav" aria-controls="account-nav" aria-expanded="false" aria-label="Меню"><i class="fa fa-bars" aria-hidden="true"></i></button>
+    <a class="account-brand" href="/"><img src="{{ site.image }}" alt="{{ site.sitename }}"></a>
+    <span class="account-top-label">Личный кабинет</span>
+    <a class="account-identity" href="/profile"><i class="fa fa-user-circle" aria-hidden="true"></i><span>{{ app.user.name }}</span></a>
+</header>
+<nav class="account-sidebar collapse" id="account-nav" aria-label="Личный кабинет">
+    {% set links = [
+        ['/', 'fa-home', 'Главная', current in ['/', '/home']],
+        ['/transfer/individual', 'fa-car', 'Заказать трансфер', current starts with '/transfer/'],
+        ['/account', 'fa-list-alt', 'Заявки и история', current in ['/account', '/user', '/user/orders', '/user/close']],
+        ['/user/booking', 'fa-credit-card', 'Задолженность', current == '/user/booking'],
+        ['/user/payment', 'fa-calculator', 'Сверка расчётов', current == '/user/payment'],
+        ['/profile', 'fa-user', 'Профиль', current in ['/profile', '/user/profile']]
+    ] %}
+    <div class="account-nav-caption">Кабинет клиента</div>
+    {% for item in links %}
+        <a href="{{ item[0] }}" class="account-nav-link{{ item[3] ? ' is-active' : '' }}" {% if item[3] %}aria-current="page"{% endif %}><i class="fa {{ item[1] }}" aria-hidden="true"></i>{{ item[2] }}</a>
+    {% endfor %}
+    <div class="account-nav-bottom">
+        <button id="pwa-install" class="btn account-install" hidden><i class="fa fa-download" aria-hidden="true"></i> Установить кабинет</button>
+        <p id="pwa-status" class="small" role="status"></p>
+        <form method="post" action="{{ path('site_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}"><button class="account-nav-link account-logout" type="submit"><i class="fa fa-sign-out" aria-hidden="true"></i> Выход</button></form>
+    </div>
+</nav>

@@ -1,0 +1,14 @@
+# Optional fresh stack for access-control regressions; preserves existing QA data.
+# docker compose -p intercity-access-qa -f tests/compose.yaml -f tests/compose.access.yaml up -d --wait
+services:
+  php:
+    environment:
+      DEFAULT_URI: http://localhost:8085
+  nginx:
+    ports: !override ['127.0.0.1:8085:80']
+  mailpit:
+    ports: !override ['127.0.0.1:8028:8025']
+networks:
+  default:
+    ipam:
+      config: !override [{subnet: '10.248.46.0/24'}]

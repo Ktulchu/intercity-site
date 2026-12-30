@@ -14,5 +14,8 @@ Invoke-SiteDocker build site_php
 Invoke-SiteDocker run --rm --no-deps --user root site_php sh -c 'mkdir -p vendor var; chown www-data:www-data vendor var'
 Invoke-SiteDocker run --rm --no-deps --user www-data site_php composer install --no-interaction --prefer-dist --no-scripts
 Invoke-SiteDocker up -d
+# Older CLI checks may have created root-owned compiled templates in the volume.
+Invoke-SiteDocker exec -T --user root site_php chown -R www-data:www-data /var/www/html/var
 Invoke-SiteDocker exec -T --user www-data site_php php bin/console cache:clear --env=prod --no-debug
+Invoke-SiteDocker exec -T nginx nginx -s reload
 Write-Host 'Site: http://localhost:8082 | Mailpit: http://localhost:8026'

@@ -8,6 +8,7 @@ use App\Service\FormGuard;
 use App\Service\IndividualBooking;
 use App\Service\IndividualPricing;
 use App\Service\IndividualTransferTime;
+use App\Service\TariffNotFound;
 use App\Service\PersonalDataCipher;
 use App\Service\SiteMailer;
 use App\Service\SubmissionRegistry;
@@ -40,6 +41,10 @@ final class BookingController extends AbstractController
     #[Route('/steps/step3', name: 'booking_step3', methods: ['GET','POST'])]
     public function form(Request $r,FormGuard $guard): Response
     {
+        if (!$this->identity()) {
+            if ($r->isMethod('POST')) { return $this->json(['code'=>'authentication_required','error'=>'Оформление на сайте доступно после входа в личный кабинет.'],403,['Cache-Control'=>'private, no-store']); }
+            $response=$this->redirectToRoute('site_individual');$response->headers->set('Cache-Control','private, no-store');return $response;
+        }
         $type=$r->query->getInt('type',2);if (!isset(IndividualPricing::VEHICLES[$type])) { throw $this->createNotFoundException(); }
         $user=$this->identity();$route=(string)$r->attributes->get('_route');$step=str_starts_with($route,'booking_step')?(int)substr($route,-1):0;
         $editId=$route==='booking_edit'?$r->query->getInt('id'):null;$row=null;$version='';$errors=[];$session=$r->getSession();
@@ -73,11 +78,12 @@ final class BookingController extends AbstractController
             try {
                 if ($step===1 && $confirm==='') {
                     $ids=array_map('intval',array_column($this->catalog->cities(),'id_city'));
-                    if (!isset(IndividualPricing::VEHICLES[(int)($data['price_type']??0)]) || !in_array((int)($data['city1']??0),$ids,true) || !in_array((int)($data['city2']??0),$ids,true) || $data['city1']==$data['city2'] || trim((string)($data['adres1']??''))==='' || trim((string)($data['adres2']??''))==='') { throw new \DomainException('Заполните маршрут и выберите индивидуальный автомобиль.'); }
+                    if (!in_array((int)($data['city1']??0),$ids,true) || !in_array((int)($data['city2']??0),$ids,true) || $data['city1']==$data['city2'] || trim((string)($data['adres1']??''))==='' || trim((string)($data['adres2']??''))==='') { throw new \DomainException('Заполните маршрут.'); }
                     $session->set('booking_draft',$data);$session->set('booking_draft_expires',time()+1800);return $this->redirectToRoute('booking_step2');
                 }
                 if ($step===2 && $confirm==='') { $checked=$data;$checked['policy']='1';$this->booking->prepare($checked,$user);$session->set('booking_draft',$data);$session->set('booking_draft_expires',time()+1800);return $this->redirectToRoute('booking_step3'); }
                 $prepared=$this->booking->prepare($data,$user);
+                $data['price_type']=(string)$prepared['values']['price_type'];$data['pasenger']=(string)$prepared['values']['pasenger'];
                 $quote=['price1'=>$prepared['values']['price1'],'price2'=>$prepared['values']['price2']];
                 if ($confirm==='' || $quote!==$preview['quote']) {
                     if ($confirm!=='') { $errors[]='Стоимость изменилась. Проверьте обновлённую сумму и подтвердите заявку.'; }
@@ -85,7 +91,7 @@ final class BookingController extends AbstractController
                     return $this->pages->render('booking/review.html.twig',['data'=>$data,'summary'=>$prepared['values'],'passengers'=>$prepared['passengers'],'preview'=>$preview,'errors'=>$errors]);
                 }
                 $orderId=!$user?$session->get('current_guest_order'):null;
-                $result=$this->submissions->run($context,$nonce,fn()=>$this->booking->save($data,$user,$orderId,$editId,$version));
+                $result=$this->submissions->run($context,$nonce,fn()=>$this->booking->save($data,$user,$orderId,$editId,$version,$quote));
                 if (!$user) { $allowed=$this->allowed($r);$allowed[]=$result['order_id'];$session->set('guest_orders',array_values(array_unique($allowed)));$session->set('current_guest_order',$result['order_id']); }
                 $completed[$nonce]=['context'=>$context,'result'=>$result];$session->set('booking_completed',array_slice($completed,-10,null,true));$session->remove('booking_draft');
                 if (empty($result['replayed'])) {
@@ -97,6 +103,7 @@ final class BookingController extends AbstractController
                 $this->addFlash('success','Заявка №'.$result['id'].' сохранена. Ожидайте подтверждения оператором.');return $this->afterSubmit($result,$r);
             } catch (\DomainException $e) { $errors[]=$e->getMessage(); }
         }
+        $data['price_type']=IndividualPricing::vehicleType((int)($data['pasenger']??1));
         return $this->pages->render('booking/form.html.twig',['data'=>$data,'errors'=>$errors,'cities'=>$this->catalog->cities(),'stops'=>$this->catalog->stops(),'services'=>$this->catalog->services(),'vehicles'=>IndividualPricing::VEHICLES,'nonce'=>$nonce,'version'=>$version,'edit_id'=>$editId,'step'=>$step],$errors?422:200);
     }
     private function afterSubmit(array $result,Request $r): Response { return $this->redirect($this->identity()?'/user/orders':'/guest?order='.$result['order_id']); }
@@ -129,15 +136,23 @@ final class BookingController extends AbstractController
             if ($r->attributes->get('_route')==='partner_quote' && $r->query->has('city')) {
                 $user=$this->identity();$date=$r->query->has('date')?IndividualTransferTime::parse((string)$r->query->get('date')):new \DateTimeImmutable('now',new \DateTimeZone('Europe/Moscow'));
                 if (!$user || !$date) { throw new \DomainException('Проверьте параметры прайса.'); }
-                $row=$this->db->fetchAssociative('SELECT price2,price3,price4 FROM price WHERE city=? AND price_type=? AND status=1 AND date_start<? AND date_end>? ORDER BY id DESC LIMIT 1',[$r->query->getInt('city'),$user->priceType,$date->getTimestamp(),$date->getTimestamp()]);
-                if (!$row) { throw new \DomainException('Прайс-лист на выбранную дату не найден. Обратитесь к оператору.'); }
-                return $this->json(array_map('intval',$row));
+                $row=$this->pricing->findPriceForOrderDate($r->query->getInt('city'),$date->getTimestamp());
+                if (!$row) { throw new TariffNotFound(); }
+                return $this->json(array_map('intval',array_intersect_key($row,array_flip(['price2','price3','price4']))));
             }
             $date=IndividualTransferTime::parse((string)$r->query->get('date',''));if (!$date) { throw new \DomainException('Укажите дату и время авиарейса.'); }
-            $type=$r->query->getInt('type',2);$user=$this->identity();
-            $result=$this->pricing->quote($r->query->getInt('city1'),$r->query->getInt('city2'),$type,$r->query->getInt('passenger',1),$date->getTimestamp(),$user?->priceType??2,$user?->legacyRole===10?$user->id:null);
-            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2']]);
-        } catch (\DomainException $e) { return $this->json(['error'=>$e->getMessage()],422); }
+            $cityIds=array_map('intval',array_column($this->catalog->cities(),'id_city'));
+            if (!in_array($r->query->getInt('city1'),$cityIds,true) || !in_array($r->query->getInt('city2'),$cityIds,true)) { throw new \DomainException('Выберите действующие направления.'); }
+            $from=$r->query->getInt('city1');$to=$r->query->getInt('city2');
+            $departure=IndividualTransferTime::isAutomatic($from,$to)
+                ? IndividualTransferTime::parse($this->times->calculate($from,$to,$date->format('Y-m-d\TH:i'))['out'])
+                : IndividualTransferTime::parse((string)$r->query->get('out',''));
+            if (!$departure) { throw new \DomainException('Укажите дату и время отправления трансфера.'); }
+            $result=$this->pricing->quote($from,$to,$r->query->getInt('passenger',1),$departure->getTimestamp());
+            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2'],'price_type'=>IndividualPricing::vehicleType($r->query->getInt('passenger',1)),'departure'=>$departure->format('Y-m-d\TH:i')]);
+        } catch (TariffNotFound $e) {
+            return $this->json(['code'=>'tariff_not_found','error'=>$e->getMessage(),'departure'=>isset($departure)?$departure->format('Y-m-d\TH:i'):null],422);
+        } catch (\DomainException $e) { return $this->json(['code'=>'invalid_parameters','error'=>$e->getMessage()],422); }
     }
     #[Route('/guest/setcartime', name: 'guest_time', methods: ['GET'])]
     #[Route('/steps/setcartime', name: 'guest_time_legacy', methods: ['GET'])]
