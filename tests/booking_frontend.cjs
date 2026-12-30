@@ -15,8 +15,8 @@ function setup(from='996',to='1',nowText='2026-12-30T12:00:00Z') {
     addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(){return [];},
     focus(){this.focused=true;},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];}});
   for(const [id,value] of Object.entries({city1:from,city2:to,flight_datetime:'2027-01-02T02:00',out:'old',arrival:'old',price_type:'2','vehicle-label':'','vehicle-name':'','passenger-summary':'',pasenger:'1'})) elements['booking-'+id]=element(value);
-  for(const id of ['individual-booking','booking-transfer-times','time-message','quote-message','quote-error','booking-date-modal']) elements[id]=element();
-  const jquery=()=>({on:(name,fn)=>{modalEvents[name]=fn;},modal:options=>modals.push(options)});jquery.fn={modal(){}};
+  for(const id of ['individual-booking','booking-transfer-times','time-message','quote-message','quote-error','booking-date-modal','booking-tariff-modal','booking-submit']) elements[id]=element();
+  const jquery=dialog=>({on:(name,fn)=>{modalEvents[Object.keys(elements).find(k=>elements[k]===dialog)+name]=fn;},modal:options=>modals.push({dialog,options})});jquery.fn={modal(){}};
   const service=element('0');
   elements['individual-booking'].querySelectorAll=selector=>selector.startsWith('[name^=')?[service]:[];
   const document={getElementById:id=>elements[id]||null,querySelector:()=>null,
@@ -26,13 +26,13 @@ function setup(from='996',to='1',nowText='2026-12-30T12:00:00Z') {
     fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}))};
   vm.runInNewContext(fs.readFileSync(process.env.BOOKING_JS||'public/js/public.js','utf8'),context);
   events.DOMContentLoaded();
-  return {elements,pending,service,modals,advance(ms){now+=ms;},closeModal(){modalEvents['hidden.bs.modal']();},
+  return {elements,pending,service,modals,advance(ms){now+=ms;},closeModal(id='booking-date-modal'){modalEvents[id+'hidden.bs.modal']();},
     submit(){let blocked=false;elements['individual-booking'].listeners.submit({preventDefault(){blocked=true;}});return blocked;},
     invalid(target){events.invalid({target});},flush(){for(const [id,fn] of timers){timers.delete(id);fn();}},
     change(id,value,event='input'){const e=elements['booking-'+id];e.value=value;e.listeners[event]({type:event});}};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function reply(request,body,ok=true){request.resolve({ok,json:async()=>body});await tick();}
+async function reply(request,body,ok=true,status=ok?200:422){request.resolve({ok,status,json:async()=>body});await tick();}
 
 test('past Moscow flight cancels requests, clears price and warns only after a committed edit',async()=>{
   const s=setup();s.flush();
@@ -121,8 +121,8 @@ test('clock passing the selected time during debounce or while requests run inva
 test('HTTP 422 tariff and time API errors remain API errors for valid future dates',async()=>{
   const s=setup();s.flush();
   await reply(s.pending[0],{error:'API error'},false);await reply(s.pending[1],{error:'Нет тарифа'},false);s.flush();
-  assert.equal(s.modals.length,0);assert.ok(s.elements['quote-error'].textContent.includes('Нет тарифа'));
-  assert.equal(s.elements['booking-flight_datetime']['aria-invalid'],undefined);assert.equal(s.submit(),false);
+  assert.equal(s.modals.length,0);assert.ok(s.elements['quote-error'].textContent.includes('Не удалось рассчитать стоимость'));
+  assert.equal(s.elements['booking-flight_datetime']['aria-invalid'],undefined);assert.equal(s.submit(),true);
 });
 
 test('native validation reveals the corresponding shared account accordion',()=>{
@@ -196,16 +196,16 @@ test('switch to manual, empty date and stale error responses never restore autom
   assert.ok(!s.elements['quote-message'].textContent.includes('old error'));
   s.flush();assert.equal(s.pending.length,2);
 });
-test('API failure clears automatic values and allows server review; passenger changes determine vehicle and refresh quote',async()=>{
+test('API failure clears automatic values and blocks live submission; passenger changes determine vehicle and refresh quote',async()=>{
   const s=setup();s.flush();
   await reply(s.pending[0],{error:'failure'},false);await reply(s.pending[1],{error:'Нет тарифа'},false);
   assert.equal(s.elements['booking-out'].value,'');
   assert.ok(s.elements['time-message'].textContent.includes('сервером'));
   assert.equal(s.elements['quote-message'].textContent,'Стоимость уточняется');
-  assert.ok(s.elements['quote-error'].textContent.includes('Нет тарифа'));
+  assert.ok(s.elements['quote-error'].textContent.includes('Не удалось рассчитать стоимость'));
   assert.equal(s.elements['quote-error'].hidden,false);
-  // API failures alone do not block POST: server validation is still authoritative.
-  assert.equal(s.submit(),false);
+  // The live form requires a successful quote; POST independently validates it.
+  assert.equal(s.submit(),true);
   s.change('pasenger','5');s.service.listeners.input();s.flush();
   assert.equal(s.elements['quote-error'].hidden,true);
   const params=new URL(s.pending.at(-1).url,'http://test').searchParams;
@@ -214,7 +214,7 @@ test('API failure clears automatic values and allows server review; passenger ch
   assert.equal(offline.elements['booking-out'].value,'');
   assert.ok(offline.elements['time-message'].textContent.includes('сервером'));
   assert.equal(offline.elements['quote-message'].textContent,'Стоимость уточняется');
-  assert.ok(offline.elements['quote-error'].textContent.includes('перед подтверждением'));
+  assert.ok(offline.elements['quote-error'].textContent.includes('повторить расчёт'));
 });
 
 test('service worker revalidates fixed assets, bypasses API/versioned URLs/POST and removes old caches',async()=>{
@@ -230,4 +230,47 @@ test('service worker revalidates fixed assets, bypasses API/versioned URLs/POST 
   handlers.fetch(event('/js/public.js'));assert.equal(await promise,'fresh');assert.equal(fetches[0].cache,'no-cache');assert.equal(cacheHits.length,0);
   context.fetch=async()=>{throw new Error('offline');};handlers.fetch(event('/js/public.js'));assert.equal(await promise,'offline');
   promise=null;handlers.fetch(event('/transfer/individual','POST'));assert.equal(promise,null);
+});
+
+
+test('confirmed missing tariff clears price, blocks submit and deduplicates all previously warned trip keys',async()=>{
+  const s=setup();s.flush();assert.equal(s.submit(),true);
+  await reply(s.pending[1],{price:11000});assert.equal(s.submit(),false);
+  s.change('pasenger','4','change');s.flush();assert.equal(s.elements['booking-submit'].disabled,true);
+  await reply(s.pending[3],{code:'tariff_not_found',departure:'2027-01-01T17:00'},false);
+  assert.equal(s.modals.length,1);assert.equal(s.modals[0].dialog,s.elements['booking-tariff-modal']);
+  assert.equal(s.elements['quote-message'].textContent,'Стоимость уточняется');assert.equal(s.submit(),true);
+  s.closeModal('booking-tariff-modal');
+  s.change('pasenger','4','change');s.flush();await reply(s.pending[5],{code:'tariff_not_found'},false);assert.equal(s.modals.length,1);
+  s.change('pasenger','3','change');s.flush();await reply(s.pending[7],{code:'tariff_not_found'},false);assert.equal(s.modals.length,2);
+  s.closeModal('booking-tariff-modal');s.change('pasenger','4','change');s.flush();
+  await reply(s.pending[9],{code:'tariff_not_found'},false);assert.equal(s.modals.length,2);
+  s.change('flight_datetime','2027-01-04T02:00','change');s.flush();
+  await reply(s.pending[11],{price:16000,departure:'2027-01-03T17:00'});
+  assert.equal(s.elements['booking-submit'].disabled,false);assert.equal(s.submit(),false);
+});
+
+test('network, server, malformed success and unrelated 422 responses are never a missing tariff',async()=>{
+  for(const [body,ok,status] of [[{code:'tariff_not_found'},false,500],[{error:'validation'},false,422],[{price:null},true,200]]) {
+    const s=setup();s.flush();await reply(s.pending[1],body,ok,status);
+    assert.equal(s.modals.length,0);assert.equal(s.submit(),true);assert.equal(s.elements['booking-submit'].disabled,true);
+  }
+  const s=setup();s.flush();s.pending[1].reject(new Error('offline'));await tick();
+  assert.equal(s.modals.length,0);assert.equal(s.submit(),true);
+});
+
+test('stale missing tariff cannot replace a newer quote; past departure takes precedence over missing tariff',async()=>{
+  const s=setup();s.flush();s.change('pasenger','4');s.flush();await reply(s.pending[3],{price:16000});
+  await reply(s.pending[1],{code:'tariff_not_found'},false);assert.equal(s.modals.length,0);assert.equal(s.submit(),false);
+  const past=setup();past.change('flight_datetime','2026-12-30T16:00','change');past.flush();
+  await reply(past.pending[1],{code:'tariff_not_found',departure:'2026-12-30T07:00'},false);past.flush();
+  assert.equal(past.modals.length,1);assert.equal(past.modals[0].dialog,past.elements['booking-date-modal']);
+});
+
+test('manual tariff lookup waits for and transmits departure time',async()=>{
+  const s=setup('2530','1');s.flush();assert.equal(s.pending.length,0);
+  s.change('out','2027-01-01T22:00','change');s.flush();assert.equal(s.pending.length,1);
+  assert.equal(new URL(s.pending[0].url,'http://test').searchParams.get('out'),'2027-01-01T22:00');
+  await reply(s.pending[0],{code:'tariff_not_found'},false);s.closeModal('booking-tariff-modal');
+  assert.equal(s.elements['booking-out'].focused,true);assert.equal(s.submit(),true);
 });

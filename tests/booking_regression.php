@@ -62,9 +62,35 @@ try {
     $start=$flight->getTimestamp()+86400;$end=$start+86400;
     $db->insert('price',['city'=>996,'price_type'=>1,'price2'=>15000,'price3'=>18000,'price4'=>21000,'date_start'=>$start,'date_end'=>$end,'status'=>1]);
     verify($pricing->quote(996,1,1,$start)['price1']===11000 && $pricing->quote(996,1,1,$start+60)['price1']===15000 && $pricing->quote(996,1,1,$end)['price1']===11000,'tariff date uses strict CRM boundaries and newest matching row');
-    $changed=array_replace($input,['flight_datetime'=>$flight->modify('+1 day +1 minute')->format('Y-m-d\TH:i')]);
+    $changed=array_replace($input,['flight_datetime'=>$flight->modify('+1 day +9 hours +1 minute')->format('Y-m-d\TH:i')]);
     $before=$db->fetchOne('SELECT COUNT(*) FROM leeches');
     reject(fn()=>$booking->save($changed,$user,null,null,'',['price1'=>11000,'price2'=>11000]),'price changed after review cannot be silently saved');
     verify($db->fetchOne('SELECT COUNT(*) FROM leeches')===$before,'quote mismatch creates no booking');
+    // Only the departure falls inside this short tariff; the flight is on another day.
+    $db->executeStatement('UPDATE price SET status=0 WHERE city=996');
+    foreach ([[996,1,$flight],[1,996,$flight->setTime(23,30)]] as [$from,$to,$air]) {
+        $out=IndividualTransferTime::parse($times->calculate($from,$to,$air->format('Y-m-d\TH:i'))['out']);
+        $departure=$out->getTimestamp();
+        $db->insert('price',['city'=>996,'price_type'=>99,'price2'=>12345,'price4'=>23456,'date_start'=>$departure-60,'date_end'=>$departure+60,'status'=>1]);
+        $tariffId=(int)$db->lastInsertId();
+        $case=array_replace($input,['city1'=>(string)$from,'city2'=>(string)$to,'flight_datetime'=>$air->format('Y-m-d\TH:i')]);
+        verify($out->format('Y-m-d')!==$air->format('Y-m-d'),'departure crosses midnight direction '.$from);
+        verify($booking->prepare($case,$user)['values']['price1']===12345,'prepare selects departure-only tariff direction '.$from);
+        $id=$booking->save($case,$user)['id'];
+        verify((int)$repo->owned($id,$user)['price1']===12345,'create selects departure-only tariff direction '.$from);
+        reject(fn()=>$pricing->quote($from,$to,1,$air->getTimestamp()),'flight-date tariff is absent direction '.$from);
+        foreach ([-60,60] as $shift) {
+            $boundary=array_replace($case,['flight_datetime'=>$air->modify(($shift>0?'+':'').$shift.' seconds')->format('Y-m-d\TH:i')]);
+            reject(fn()=>$booking->prepare($boundary,$user),'strict departure tariff boundary '.$from.'/'.$shift);
+        }
+        $db->update('price',['date_start'=>$air->getTimestamp()-60,'date_end'=>$air->getTimestamp()+60],['id'=>$tariffId]);
+        verify($pricing->quote($from,$to,1,$air->getTimestamp())['price1']===12345,'flight-only tariff exists direction '.$from);
+        try {$booking->save($case,$user);throw new RuntimeException('missing tariff accepted');}
+        catch (App\Service\TariffNotFound) {verify(true,'confirmed missing departure tariff blocks save direction '.$from);}
+        $existing=$repo->owned($id,$user);
+        reject(fn()=>$booking->save($case,$user,null,$id,$repo->version($existing)),'missing departure tariff blocks edit direction '.$from);
+        verify($repo->owned($id,$user)===$existing,'failed edit preserves saved booking direction '.$from);
+        $db->delete('price',['id'=>$tariffId]);
+    }
 } finally {$db->rollBack();}
 echo "Completed $checks booking regressions (all test writes rolled back).\n";

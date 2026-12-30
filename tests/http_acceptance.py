@@ -124,13 +124,22 @@ for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {
     check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/route')
 _, body, _, _ = partner.request('/transfer/individual')
 check(re.search(r'id="booking-transfer-times"\s+hidden style="display:none"', body) is not None, 'automatic time row hidden in server HTML before JavaScript')
-check('/js/public.js?v=booking-date-20261230' in body, 'versioned script bypasses previous service worker cache')
+check('/js/public.js?v=booking-tariff-20261230' in body, 'versioned script bypasses previous service worker cache')
 check('id="booking-date-modal"' in body and 'aria-labelledby="booking-date-title"' in body and 'Некорректная дата поездки' in body and 'data-dismiss="modal">Понятно</button>' in body, 'booking date notification reuses the local Bootstrap dialog')
 check(re.search(r'<input type="hidden" id="booking-vehicle-label"', body) is not None, 'vehicle binding remains hidden')
 check('booking-vehicle-help' not in body and 'id="booking-vehicle-name"' in body and 'id="booking-passenger-summary"' in body and 'Стоимость уточняется' in body, 'combined quote card replaces disabled vehicle field')
 check(re.search(r'data-passenger="98"\s+hidden', body) is not None, 'inactive passenger rows hidden before JavaScript')
 check(re.search(r'<input\s+disabled[^>]*id="passenger-98-name"', body) is not None, 'inactive passenger fields disabled before native validation')
-check('no-cache' in guest.request('/js/public.js?v=booking-date-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
+for city1, city2, air, departure in [(996, 1, '2027-01-01T02:00', '2026-12-31T17:00'), (1, 996, '2027-01-31T23:30', '2027-02-01T00:30')]:
+    status, body, _, _ = partner.request('/guest/setprice?' + urllib.parse.urlencode({'city1':city1,'city2':city2,'date':air,'out':'2000-01-01T00:00'}))
+    check(status == 200 and json.loads(body)['departure'] == departure, 'quote API computes departure across midnight and ignores forged automatic time')
+# Availability has its own machine code; manual routes require departure input.
+for extra, code in [({}, 'invalid_parameters'), ({'out':'2027-01-03T22:00'}, 'tariff_not_found')]:
+    status, body, _, _ = partner.request('/guest/setprice?' + urllib.parse.urlencode({'city1':2530,'city2':1,'date':'2027-01-04T02:00',**extra}))
+    check(status == 422 and json.loads(body)['code'] == code, 'explicit tariff absence versus invalid parameters')
+status, body, _, _ = partner.request('/transfer/individual')
+check('id="booking-tariff-modal"' in body and 'href="tel:+79109560033"' in body and 'На выбранную дату нет рейсов' in body and 'id="booking-submit"' in body, 'tariff dialog, dispatch telephone and submit control')
+check('no-cache' in guest.request('/js/public.js?v=booking-tariff-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
 services_tag = re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', body)[0]
 check(' open' not in services_tag and 'class="account-accordion"' in services_tag, 'services accordion is collapsed by default and shares passenger styles')
 _, empty_edit, _, _ = partner.request('/transfer/update?id=104')

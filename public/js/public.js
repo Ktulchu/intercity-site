@@ -58,6 +58,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const flightInput=get('flight_datetime'), dateModal=document.getElementById('booking-date-modal');
   const dateWarning='Выбранная дата уже прошла. Мы не сможем принять заявку на трансфер. Пожалуйста, укажите актуальную дату и время';
   let noticeTimer, dateNotified=false, modalOpen=false, returnFocus, calculatedDeparture;
+  const tariffModal=get('tariff-modal'), submitButton=get('submit'), tariffNotified=new Set();
+  const tariffWarning='Свяжитесь с нашей диспетчерской службой. Возможно, мы сможем вам помочь';
+  const quoteKey=()=>[timeKey(),count?.value,automaticTime()?'':get('out')?.value].join('|');
+  let quoteState={status:'idle',key:''};
+  const setQuoteState=status=>{
+    quoteState={status,key:quoteKey()};
+    if(submitButton && flightInput) submitButton.disabled=status!=='available';
+  };
+  const showTariffWarning=()=>{
+    const key=quoteKey();
+    if(tariffNotified.has(key) || modalOpen) return;
+    tariffNotified.add(key);returnFocus=automaticTime()?flightInput:get('out');
+    if(tariffModal && window.jQuery?.fn?.modal) {
+      modalOpen=true;window.jQuery(tariffModal).modal({backdrop:'static',show:true});
+    } else {window.alert('На выбранную дату нет рейсов\n\n'+tariffWarning+'\n8 910-956-0033');returnFocus?.focus();}
+  };
   // Compare calendar values on the same Moscow wall clock. UTC is used only
   // as a timezone-independent numeric representation, never as the input zone.
   const calendarTime=value=>{
@@ -89,11 +105,11 @@ document.addEventListener('DOMContentLoaded', () => {
       window.alert('Некорректная дата поездки\n\n'+dateWarning);field?.focus();
     }
   };
-  if(dateModal && window.jQuery?.fn?.modal) {
-    const modal=window.jQuery(dateModal);
+  [dateModal,tariffModal].filter(Boolean).forEach(dialog=>{if(window.jQuery?.fn?.modal) {
+    const modal=window.jQuery(dialog);
     modal.on('hidden.bs.modal',()=>{modalOpen=false;returnFocus?.focus();});
-    modal.on('shown.bs.modal',()=>dateModal.querySelector('button')?.focus());
-  }
+    modal.on('shown.bs.modal',()=>dialog.querySelector('button')?.focus());
+  }});
   const invalidateCalculations=()=>{
     ++revision;clearTimeout(timer);timeAbort?.abort();quoteAbort?.abort();
   };
@@ -102,6 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const rejectDate=(issue,notify=false,immediate=false)=>{
     invalidateCalculations();clearTimeout(noticeTimer);clearDateState();
+    setQuoteState('invalid');
     issue.field?.setAttribute('aria-invalid','true');
     if(automaticTime()) {get('out').value='';get('arrival').value='';}
     timeMessage.textContent=issue.message;quoteMessage.textContent='Стоимость уточняется';
@@ -123,8 +140,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const response=await fetch(url+'?'+new URLSearchParams(params),{signal:controller.signal,credentials:'same-origin',cache:'no-store'});
         const result=await response.json();
         if(current!==revision) return;
+        if(url==='/guest/setprice' && automaticTime() && calendarTime(result.departure)!==null) calculatedDeparture={key:timeKey(),value:result.departure};
         const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
-        if(!response.ok) throw new Error(result.error||'Не удалось выполнить расчёт.');
+        if(!response.ok) {
+          const error=new Error(result.error||'Не удалось выполнить расчёт.');
+          error.tariffMissing=response.status===422 && result.code==='tariff_not_found';
+          throw error;
+        }
         success(result);
       } catch(error) {
         if(current===revision && error.name!=='AbortError') {
@@ -142,14 +164,18 @@ document.addEventListener('DOMContentLoaded', () => {
         timeMessage.textContent='';dateNotified=false;clearDateState();
       },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
     }
+    if(!automaticTime() && calendarTime(get('out')?.value)===null) {quoteMessage.textContent='Стоимость уточняется';return;}
     quoteAbort=new AbortController();
-    request('/guest/setprice',{...common,passenger:count?.value||'1',date},quoteAbort,result=>{
-      if(!Number.isFinite(Number(result.price))) throw new Error('Не удалось рассчитать стоимость.');
+    request('/guest/setprice',{...common,passenger:count?.value||'1',date,...(!automaticTime()?{out:get('out').value}:{})},quoteAbort,result=>{
+      if(typeof result.price!=='number' || !Number.isFinite(result.price)) throw new Error('Не удалось рассчитать стоимость.');
+      setQuoteState('available');
       quoteMessage.textContent=result.price+' ₽';
     },error=>{
+      setQuoteState(error.tariffMissing?'missing':'error');
       quoteMessage.textContent='Стоимость уточняется';
-      quoteError.textContent=error.message+' Стоимость будет проверена перед подтверждением.';
+      quoteError.textContent=error.tariffMissing?'На выбранную дату нет рейсов. '+tariffWarning:'Не удалось рассчитать стоимость. Попробуйте изменить параметры поездки и повторить расчёт.';
       quoteError.hidden=false;
+      if(error.tariffMissing) showTariffWarning();
     });
   };
   let previousRoute=[get('city1')?.value,get('city2')?.value].join(':');
@@ -157,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     invalidateCalculations();clearTimeout(noticeTimer);clearDateState();
     syncTimeFields();passengers();
     if(!get('flight_datetime')) return;
+    setQuoteState('pending');
     const route=[get('city1').value,get('city2').value].join(':');
     if(automaticTime() || route!==previousRoute) {get('out').value='';get('arrival').value='';}
     previousRoute=route;
@@ -174,11 +201,14 @@ document.addEventListener('DOMContentLoaded', () => {
   form.addEventListener('submit',event=>{
     const issue=dateIssue();
     if(issue) {event.preventDefault();rejectDate(issue,true,true);}
+    else if(flightInput && (quoteState.status!=='available' || quoteState.key!==quoteKey())) {
+      event.preventDefault();
+      if(quoteState.status==='missing') showTariffWarning();
+    }
   });
   form.querySelectorAll('[name^="booking[services]"]').forEach(input=>input.addEventListener('input',schedule));
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
-  // Submitting during calculation is safe: POST always recalculates on the server
-  // and shows a review before the final confirmation, including after API errors.
+  // The live form requires a current quote; POST independently verifies it again.
   schedule();
 });
 

@@ -8,6 +8,7 @@ use App\Service\FormGuard;
 use App\Service\IndividualBooking;
 use App\Service\IndividualPricing;
 use App\Service\IndividualTransferTime;
+use App\Service\TariffNotFound;
 use App\Service\PersonalDataCipher;
 use App\Service\SiteMailer;
 use App\Service\SubmissionRegistry;
@@ -132,15 +133,22 @@ final class BookingController extends AbstractController
                 $user=$this->identity();$date=$r->query->has('date')?IndividualTransferTime::parse((string)$r->query->get('date')):new \DateTimeImmutable('now',new \DateTimeZone('Europe/Moscow'));
                 if (!$user || !$date) { throw new \DomainException('Проверьте параметры прайса.'); }
                 $row=$this->pricing->findPriceForOrderDate($r->query->getInt('city'),$date->getTimestamp());
-                if (!$row) { throw new \DomainException('Прайс-лист на выбранную дату не найден. Обратитесь к оператору.'); }
+                if (!$row) { throw new TariffNotFound(); }
                 return $this->json(array_map('intval',array_intersect_key($row,array_flip(['price2','price3','price4']))));
             }
             $date=IndividualTransferTime::parse((string)$r->query->get('date',''));if (!$date) { throw new \DomainException('Укажите дату и время авиарейса.'); }
             $cityIds=array_map('intval',array_column($this->catalog->cities(),'id_city'));
             if (!in_array($r->query->getInt('city1'),$cityIds,true) || !in_array($r->query->getInt('city2'),$cityIds,true)) { throw new \DomainException('Выберите действующие направления.'); }
-            $result=$this->pricing->quote($r->query->getInt('city1'),$r->query->getInt('city2'),$r->query->getInt('passenger',1),$date->getTimestamp());
-            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2'],'price_type'=>IndividualPricing::vehicleType($r->query->getInt('passenger',1))]);
-        } catch (\DomainException $e) { return $this->json(['error'=>$e->getMessage()],422); }
+            $from=$r->query->getInt('city1');$to=$r->query->getInt('city2');
+            $departure=IndividualTransferTime::isAutomatic($from,$to)
+                ? IndividualTransferTime::parse($this->times->calculate($from,$to,$date->format('Y-m-d\TH:i'))['out'])
+                : IndividualTransferTime::parse((string)$r->query->get('out',''));
+            if (!$departure) { throw new \DomainException('Укажите дату и время отправления трансфера.'); }
+            $result=$this->pricing->quote($from,$to,$r->query->getInt('passenger',1),$departure->getTimestamp());
+            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2'],'price_type'=>IndividualPricing::vehicleType($r->query->getInt('passenger',1)),'departure'=>$departure->format('Y-m-d\TH:i')]);
+        } catch (TariffNotFound $e) {
+            return $this->json(['code'=>'tariff_not_found','error'=>$e->getMessage(),'departure'=>isset($departure)?$departure->format('Y-m-d\TH:i'):null],422);
+        } catch (\DomainException $e) { return $this->json(['code'=>'invalid_parameters','error'=>$e->getMessage()],422); }
     }
     #[Route('/guest/setcartime', name: 'guest_time', methods: ['GET'])]
     #[Route('/steps/setcartime', name: 'guest_time_legacy', methods: ['GET'])]

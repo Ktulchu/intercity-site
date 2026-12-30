@@ -59,17 +59,21 @@ try {
     }
     // CRM accepts a zero-valued newest row rather than falling back to an older tariff.
     $db->insert('price',['city'=>996,'price_type'=>99,'price2'=>0,'price4'=>0,'date_start'=>$timestamp-60,'date_end'=>$timestamp+60,'status'=>1]);
+    $zeroTariffId=(int)$db->lastInsertId();
     same($site->quote(996,1,3,$timestamp),$crm->calculateOrderFormPrice($text,996,1,'individual',3,3),'zero tariff matches CRM');
-    $db->delete('price',['id'=>(int)$db->lastInsertId()]);
+    $db->delete('price',['id'=>$zeroTariffId]);
     foreach ($partners as $user) {
         foreach ([1,3,4,8,9,99] as $count) {
             $input=['city1'=>'996','city2'=>'1','price_type'=>'3','pasenger'=>(string)$count,'flight_datetime'=>$text,'air'=>'QA123','adres1'=>'TEST FROM','adres2'=>'TEST TO','person'=>'TEST','phone'=>'+70000000000','email'=>'qa@example.invalid','policy'=>'1','passengers'=>array_fill(0,$count,['name'=>'TEST','passport'=>'TEST']),'services'=>[1=>'3']];
-            $expected=$crm->calculateOrderFormPrice($text,996,1,'individual',3,$count);
+            // Compare the unchanged selector/amount rules using the SAME date input.
+            // Native CRM still passes flight time; the workflow below proves the divergence.
+            $departure=$flight->modify('-9 hours');
+            $expected=$crm->calculateOrderFormPrice($departure->format('Y-m-d\TH:i'),996,1,'individual',3,$count);
             $prepared=$booking->prepare($input,$user)['values'];
             same([$prepared['price1'],$prepared['price2']],[$expected['price1'],$expected['price2']],'prepare ignores client type, user tier and company commission');
             same($prepared['price_type'],$count<=3?2:4,'server-derived class');
             $id=$booking->save($input,$user)['id'];$row=$crmRepo->findOrder($id);
-            same([(int)$row['price1'],(int)$row['price2']],[$expected['price1'],$expected['price2']],'site save matches CRM');
+            same([(int)$row['price1'],(int)$row['price2']],[$expected['price1'],$expected['price2']],'site save matches CRM selection for the same departure timestamp');
             if ($user?->legacyRole===10 && $count===3) {$workflowId=$id;}
         }
     }
@@ -79,11 +83,12 @@ try {
     same($crm->update($workflowId,$operator,20)['saved'],true,'actual CRM operator accepts website order');
     $accepted=$crmRepo->findOrder($workflowId);
     same((int)$accepted['status'],5,'accepted status persisted');
-    same([(int)$accepted['price1'],(int)$accepted['price2']],[$site->quote(996,1,3,$timestamp)['price1'],$site->quote(996,1,3,$timestamp)['price2']],'acceptance preserves site total');
+    same([(int)$accepted['price1'],(int)$accepted['price2']],[$site->quote(996,1,3,$timestamp-9*3600)['price1'],$site->quote(996,1,3,$timestamp-9*3600)['price2']],'acceptance preserves site total');
     $operator['pasenger']='4';$operator['passenger_name']=array_fill(0,4,'TEST');$operator['passenger_passport']=array_fill(0,4,'TEST');
     same($crm->update($workflowId,$operator,20)['saved'],true,'actual CRM recalculates after passenger threshold');
-    $changed=$crmRepo->findOrder($workflowId);$quote=$site->quote(996,1,4,$timestamp);
-    same([(int)$changed['price_type'],(int)$changed['price1'],(int)$changed['price2']],[4,$quote['price1'],$quote['price2']],'CRM subsequent recalculation equals site');
+    $changed=$crmRepo->findOrder($workflowId);$quote=$crm->calculateOrderFormPrice($text,996,1,'individual',4,4);
+    same([(int)$changed['price_type'],(int)$changed['price1'],(int)$changed['price2']],[4,$quote['price1'],$quote['price2']],'CRM subsequent recalculation still uses flight date');
+    same([(int)$changed['price1'],$site->quote(996,1,4,$timestamp-9*3600)['price1']],[17200,16000],'documented intentional divergence: CRM reprice 17200, site departure price 16000');
     same($db->fetchAllAssociative('SELECT * FROM leeches WHERE id<=105 ORDER BY id'),$untouched,'existing orders not recalculated');
     same($db->fetchAllAssociative('SELECT * FROM payments ORDER BY payment_id'),$payments,'financial rows unchanged');
 } finally {$db->rollBack();}

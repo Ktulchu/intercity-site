@@ -75,7 +75,7 @@ final class IndividualBooking
             if (!is_scalar($quantity) || !ctype_digit((string)$quantity) || (int)$quantity>8) { throw new \DomainException('Проверьте количество услуг.'); }
             if ((int)$quantity>0) { $services[$service['name']] = (int)$quantity; }
         }
-        $quote = $this->pricing->quote($city1,$city2,$pasenger,$flight->getTimestamp());
+        $quote = $this->pricing->quote($city1,$city2,$pasenger,$out->getTimestamp());
         return ['values' => $values + ['city1'=>$city1,'city2'=>$city2,'datetime1'=>$out->getTimestamp(),'datetime2'=>$arrival->getTimestamp(),'datetime3'=>$flight->getTimestamp(),'pasenger'=>$pasenger,'price_type'=>$price_type,'price1'=>$quote['price1'],'price2'=>$quote['price2'],'service'=>$services?serialize($services):null,'note'=>$this->text($data,'note',2000)],'passengers'=>$passengers,'email'=>$email];
     }
     public function save(array $input, ?LegacyUser $user, ?int $orderId = null, ?int $editId = null, string $version = '', ?array $expectedQuote = null): array

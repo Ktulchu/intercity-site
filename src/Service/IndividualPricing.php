@@ -17,16 +17,16 @@ final class IndividualPricing
         return self::passengerCount($passengers) <= 3 ? 2 : 4;
     }
     /** Same selection as Symfony CRM OrderEditRepository::findPriceForOrderDate. */
-    public function findPriceForOrderDate(int $city, int $flight): ?array
+    public function findPriceForOrderDate(int $city, int $departure): ?array
     {
-        return $this->db->fetchAssociative('SELECT * FROM price WHERE city=:city AND status=1 AND date_start<:date AND date_end>:date ORDER BY id DESC LIMIT 1', ['city'=>$city, 'date'=>$flight]) ?: null;
+        return $this->db->fetchAssociative('SELECT * FROM price WHERE city=:city AND status=1 AND date_start<:date AND date_end>:date ORDER BY id DESC LIMIT 1', ['city'=>$city, 'date'=>$departure]) ?: null;
     }
-    public function quote(int $from, int $to, int $passengers, int $flight): array
+    public function quote(int $from, int $to, int $passengers, int $departure): array
     {
         if ($from < 1 || $to < 1 || $from === $to) { throw new \DomainException('Выберите разные города отправления и прибытия.'); }
         $type = self::vehicleType($passengers);
-        $price = $this->findPriceForOrderDate($from === 1 ? $to : $from, $flight);
-        if ($price === null) { throw new \DomainException('Прайс-лист на выбранную дату не найден.'); }
+        $price = $this->findPriceForOrderDate($from === 1 ? $to : $from, $departure);
+        if ($price === null) { throw new TariffNotFound(); }
         // CRM does not subtract a company commission for an individual order.
         $value = (int) ($price['price'.$type] ?? 0);
         return ['price1'=>$value, 'price2'=>$value, 'source_price_id'=>(int)$price['id']];
