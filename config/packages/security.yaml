@@ -35,5 +35,5 @@ security:
                 enable_csrf: true
     access_control:
         - { path: ^/account, roles: ROLE_USER }
-        - { path: '^/(profile(?:/|$)|transfer/(individual|create|update|delete|ticket|ticket-html|price)(?:/|$)|user/(orders|close|booking|payment|profile)(?:/|$))', roles: ROLE_USER }
+        - { path: '^/(profile(?:/|$)|transfer/(update|delete|ticket|ticket-html|price)(?:/|$)|user/(orders|close|booking|payment|profile)(?:/|$))', roles: ROLE_USER }
         - { path: ^/, roles: PUBLIC_ACCESS }

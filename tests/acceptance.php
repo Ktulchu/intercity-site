@@ -31,6 +31,9 @@ rejects(fn()=>$pricing->quote(996,1,1,1600000000),'expired/missing tariff is not
 $quote=$pricing->quote(996,1,1,$flight->getTimestamp());check($quote['price1']===11000&&$quote['price2']===11000,'latest tariff category and no individual commission');
 $plain='TEST DOCUMENT';$encrypted=$cipher->encrypt($plain);check(str_starts_with($encrypted,'enc:v1:')&&$cipher->decrypt($encrypted)===$plain&&$cipher->decrypt($plain)===$plain,'CRM-compatible encrypted and legacy passenger documents');
 $input=['city1'=>'996','city2'=>'1','price_type'=>'2','pasenger'=>'1','flight_datetime'=>$f,'air'=>'QA123','adres1'=>'Тестовая улица 1','adres2'=>'Тестовая остановка','person'=>'TEST CONTACT','phone'=>'+70000000000','email'=>'guest@example.invalid','policy'=>'1','note'=>'TEST ONLY','services'=>[1=>'1'],'passengers'=>[['name'=>'TEST PASSENGER','passport'=>$plain,'phone'=>'','birthday'=>'2000-01-01']]];
+$db->setNestTransactionsWithSavepoints(true);
+$db->beginTransaction();
+try {
 $payments=$db->fetchAllAssociative('SELECT * FROM payments ORDER BY payment_id');
 rejects(fn()=>$repo->owned(103,$user),'owner enforced in SQL');
 foreach ([101,102,105] as $id) { check(!$repo->canChange($repo->owned($id,$user)),'historical/accepted/assigned record '.$id.' has no mutation'); }
@@ -46,15 +49,11 @@ check((int)$saved['user_id']===10&&(int)$saved['status']===1&&(int)$saved['price
 $old=$repo->owned(104,$user);$stale=$repo->version($old);$db->update('leeches',['note'=>'manager changed'],['id'=>104]);
 rejects(fn()=>$booking->save($input,$user,null,104,$stale),'stale edit does not overwrite CRM update');
 $current=$repo->owned(104,$user);$booking->save($input,$user,null,104,$repo->version($current));check((int)$repo->owned(104,$user)['status']===1,'unaccepted own order can be edited');
-$guest=$booking->save($input,null);$order=$repo->guestOrder($guest['order_id'],[$guest['order_id']]);check((int)$order['status']===0&&(int)$order['total']===11000,'guest submit completes without online payment');
-rejects(fn()=>$repo->owned($guest['id'],null,[]),'guest without capability cannot access booking');
-check((int)$repo->owned($guest['id'],null,[$guest['order_id']])['id']===$guest['id'],'guest order capability is scoped');
-$counts=[$db->fetchOne('SELECT COUNT(*) FROM leeches'),$db->fetchOne('SELECT COUNT(*) FROM pasengers')];
-$invalid=$input;$invalid['email']='another@example.invalid';
-rejects(fn()=>$booking->save($invalid,null,$guest['order_id']),'post-insert order conflict rejects transaction');
-check($counts===[$db->fetchOne('SELECT COUNT(*) FROM leeches'),$db->fetchOne('SELECT COUNT(*) FROM pasengers')],'transaction rollback leaves no orphan booking or passengers');
-$more=$booking->save($input,null,$guest['order_id']);$order=$repo->guestOrder($guest['order_id'],[$guest['order_id']]);check((int)$order['total']===22000&&count(explode(',',$order['bookings']))===2,'multiple individual positions in guest order');
-$booking->cancel($more['id'],null,[$guest['order_id']]);check((int)$repo->guestOrder($guest['order_id'],[$guest['order_id']])['total']===11000,'guest cancellation updates own summary');
+$counts=[$db->fetchOne('SELECT COUNT(*) FROM leeches'),$db->fetchOne('SELECT COUNT(*) FROM pasengers'),$db->fetchOne('SELECT COUNT(*) FROM orders')];
+rejects(fn()=>$booking->prepare($input,null),'anonymous preview is prohibited at service level');
+rejects(fn()=>$booking->save($input,null),'anonymous creation is prohibited at service level');
+rejects(fn()=>$booking->save($input,null,999),'anonymous creation cannot reuse a guest order');
+check($counts===[$db->fetchOne('SELECT COUNT(*) FROM leeches'),$db->fetchOne('SELECT COUNT(*) FROM pasengers'),$db->fetchOne('SELECT COUNT(*) FROM orders')],'denied guest operations leave bookings, passengers and orders unchanged');
 rejects(fn()=>$booking->cancel(101,$user,[]),'group historical cancellation blocked');
 $booking->cancel($created['id'],$user,[]);check((int)$repo->owned($created['id'],$user)['status']===0&&count($repo->passengers($created['id']))===1,'cancellation is soft, passenger history preserved');
 $registry=new SubmissionRegistry(dirname(__DIR__).'/var/test/submissions');$token=bin2hex(random_bytes(32));$calls=0;
@@ -63,7 +62,9 @@ $uncertainToken=bin2hex(random_bytes(32));
 try { $registry->run('qa',$uncertainToken,fn()=>throw new RuntimeException('Deliberate unknown outcome.')); } catch (RuntimeException) {}
 rejects(fn()=>$registry->run('qa',$uncertainToken,fn()=>['id'=>999]),'uncertain transaction outcome cannot be blindly replayed');
 check($payments===$db->fetchAllAssociative('SELECT * FROM payments ORDER BY payment_id'),'financial records unchanged');
-$clean=$catalog->html('<p>Информация</p><p><a href="/transfer/groupe">Групповой</a></p><script>alert(1)</script><a href="/guest/pay?id=1">Банк</a>');
-check(!str_contains($clean,'script')&&!str_contains($clean,'groupe')&&!str_contains($clean,'/guest/pay'),'CMS content removes scripts and excluded links');
+$clean=$catalog->html('<p>Информация</p><p><a href="/transfer/groupe">Групповой</a></p><script>alert(1)</script><a href="/guest/pay?id=1">Банк</a><a href="/guest/create?type=2">Заказать</a><a href="guest/create">Старая ссылка</a><a href="https://example.invalid/steps/step1">Старое оформление</a>');
+check(!str_contains($clean,'script')&&!str_contains($clean,'groupe')&&!str_contains($clean,'/guest/pay')&&!str_contains($clean,'guest/create')&&!str_contains($clean,'/steps/step1'),'CMS content removes scripts and excluded links');
 check(!$catalog->page('/raspisanie')&&!$catalog->page('/oplata'),'excluded CMS pages are not resolved');
+} finally {$db->rollBack();}
+
 echo "Completed $checks real MySQL assertions.\n";

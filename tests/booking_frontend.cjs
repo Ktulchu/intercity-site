@@ -220,15 +220,20 @@ test('API failure clears automatic values and blocks live submission; passenger 
 test('service worker revalidates fixed assets, bypasses API/versioned URLs/POST and removes old caches',async()=>{
   const handlers={},deleted=[],fetches=[],cacheHits=[];
   const context={URL,Promise,self:{location:{origin:'http://test'},clients:{claim:async()=>{}},skipWaiting:async()=>{},addEventListener:(name,fn)=>handlers[name]=fn},
-    caches:{keys:async()=>['intercity-static-v4','other'],delete:async key=>deleted.push(key),match:async req=>{cacheHits.push(req);return 'offline';}},
+    caches:{keys:async()=>['intercity-static-v4','intercity-static-v5','intercity-static-v6','other'],delete:async key=>deleted.push(key),match:async req=>{cacheHits.push(req);return 'offline';}},
     fetch:async(req,options)=>{fetches.push(options);return 'fresh';}};
   vm.runInNewContext(fs.readFileSync('public/sw.js','utf8'),context);
   let promise;handlers.activate({waitUntil:p=>promise=p});await promise;
-  assert.deepEqual(deleted,['intercity-static-v4']);
+  assert.deepEqual(deleted,['intercity-static-v4','intercity-static-v5']);
   const event=(path,method='GET',mode='cors')=>({request:{url:'http://test'+path,method,mode},respondWith:p=>promise=p});
   for(const path of ['/guest/setprice?city1=996','/guest/setcartime?city1=1','/js/public.js?v=new']){promise=null;handlers.fetch(event(path));assert.equal(promise,null);}
   handlers.fetch(event('/js/public.js'));assert.equal(await promise,'fresh');assert.equal(fetches[0].cache,'no-cache');assert.equal(cacheHits.length,0);
+  for(const path of ['/guest/create?type=2','/steps/step1','/steps/step2','/steps/step3','/transfer/individual']) {
+    handlers.fetch(event(path,'GET','navigate'));assert.equal(await promise,'fresh');assert.equal(fetches.at(-1).cache,'no-store');
+  }
   context.fetch=async()=>{throw new Error('offline');};handlers.fetch(event('/js/public.js'));assert.equal(await promise,'offline');
+  cacheHits.length=0;handlers.fetch(event('/guest/create','GET','navigate'));assert.equal(await promise,'offline');
+  assert.deepEqual(cacheHits,['/offline.html']); // Never return a cached guest form.
   promise=null;handlers.fetch(event('/transfer/individual','POST'));assert.equal(promise,null);
 });
 

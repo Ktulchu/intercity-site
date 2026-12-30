@@ -28,6 +28,7 @@ final class IndividualBooking
     }
     public function prepare(array $data, ?LegacyUser $user): array
     {
+        if (!$user) { throw new \DomainException('Оформление на сайте доступно после входа в личный кабинет.'); }
         foreach (['city1','city2','pasenger'] as $name) {
             $value = $this->text($data,$name,10);
             if (!ctype_digit($value)) { throw new \DomainException('Проверьте города, автомобиль и число пассажиров.'); }

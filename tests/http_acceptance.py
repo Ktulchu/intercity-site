@@ -3,14 +3,17 @@ import datetime
 import html
 import http.cookiejar
 import json
+import os
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = 'http://127.0.0.1:8083'
-MAIL = 'http://127.0.0.1:8027'
+BASE = os.environ.get('HTTP_TEST_BASE', 'http://127.0.0.1:8083')
+MAIL = os.environ.get('HTTP_TEST_MAIL', 'http://127.0.0.1:8027')
+assert BASE in ['http://127.0.0.1:8083', 'http://127.0.0.1:8085']
+assert MAIL in ['http://127.0.0.1:8027', 'http://127.0.0.1:8028']
 checks = 0
 
 
@@ -72,7 +75,7 @@ def mail_text(subject_fragment, recipient):
 
 
 guest = Client()
-for path in ['/', '/home', '/contact', '/kontakty', '/pravila', '/ceny', '/sitemap', '/sitemap.xml', '/site/confidecial', '/signup', '/guest/create?type=2', '/steps/step1', '/guest/print']:
+for path in ['/', '/home', '/contact', '/kontakty', '/pravila', '/ceny', '/sitemap', '/sitemap.xml', '/site/confidecial', '/signup', '/individual-transfer', '/guest/print']:
     status, body, _, headers = guest.request(path)
     check(status == 200, 'public route ' + path)
     if path == '/':
@@ -83,7 +86,7 @@ for path in ['/transfer/groupe', '/guest/pay?id=1', '/steps/pay?id=1', '/sberban
     status, body, _, _ = guest.request(path)
     check(status in [403, 404], 'excluded route ' + path)
 status, _, _, _ = guest.request('/guest/create?type=1')
-check(status == 404, 'group type not converted into individual')
+check(status == 200, 'legacy guest type leads to access page without a form')
 
 partner = Client()
 status, body, url, headers = login(partner)
@@ -124,7 +127,7 @@ for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {
     check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/route')
 _, body, _, _ = partner.request('/transfer/individual')
 check(re.search(r'id="booking-transfer-times"\s+hidden style="display:none"', body) is not None, 'automatic time row hidden in server HTML before JavaScript')
-check('/js/public.js?v=booking-tariff-20261230' in body, 'versioned script bypasses previous service worker cache')
+check('/js/public.js?v=account-only-20261230' in body, 'versioned script bypasses previous service worker cache')
 check('id="booking-date-modal"' in body and 'aria-labelledby="booking-date-title"' in body and 'Некорректная дата поездки' in body and 'data-dismiss="modal">Понятно</button>' in body, 'booking date notification reuses the local Bootstrap dialog')
 check(re.search(r'<input type="hidden" id="booking-vehicle-label"', body) is not None, 'vehicle binding remains hidden')
 check('booking-vehicle-help' not in body and 'id="booking-vehicle-name"' in body and 'id="booking-passenger-summary"' in body and 'Стоимость уточняется' in body, 'combined quote card replaces disabled vehicle field')
@@ -139,7 +142,7 @@ for extra, code in [({}, 'invalid_parameters'), ({'out':'2027-01-03T22:00'}, 'ta
     check(status == 422 and json.loads(body)['code'] == code, 'explicit tariff absence versus invalid parameters')
 status, body, _, _ = partner.request('/transfer/individual')
 check('id="booking-tariff-modal"' in body and 'href="tel:+79109560033"' in body and 'На выбранную дату нет рейсов' in body and 'id="booking-submit"' in body, 'tariff dialog, dispatch telephone and submit control')
-check('no-cache' in guest.request('/js/public.js?v=booking-tariff-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
+check('no-cache' in guest.request('/js/public.js?v=account-only-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
 services_tag = re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', body)[0]
 check(' open' not in services_tag and 'class="account-accordion"' in services_tag, 'services accordion is collapsed by default and shares passenger styles')
 _, empty_edit, _, _ = partner.request('/transfer/update?id=104')
@@ -154,44 +157,51 @@ status, invalid_services, _, _ = partner.request('/transfer/update?id=' + str(pa
 check(status == 422 and ' open' in re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', invalid_services)[0] and 'Проверьте количество услуг.' in invalid_services, 'server validation opens services accordion even for an empty quantity')
 _, body, _, _ = partner.request('/transfer/individual?city=2530')
 check(re.search(r'id="booking-transfer-times"\s*>', body) is not None, 'manual route visible in server HTML')
-status, body, _, _ = guest.request('/guest/create?type=2')
-token, nonce = hidden(body, '_token'), hidden(body, '_submission')
-check(guest.request('/guest/create?type=2', payload | {'_token':'invalid','_submission':nonce})[0] == 400, 'CSRF enforced')
-status, review, _, _ = guest.request('/guest/create?type=2', payload | {'_token':token, '_submission':nonce})
-check(status == 200 and '11000' in review and 'Подтверждение заявки' in review, 'real guest price preview')
-confirm = {'_token':hidden(review,'_token'),'_submission':hidden(review,'_submission'),'_preview':hidden(review,'_preview')}
-status, submitted, order_url, _ = guest.request('/guest/create?type=2', confirm)
-check(status == 200 and '/guest?order=' in order_url and 'Заявки получены' in submitted, 'guest request completed without checkout')
-booking_id = int(re.search(r'Заявка №(\d+)', submitted)[1])
-order_id = int(urllib.parse.parse_qs(urllib.parse.urlsplit(order_url).query)['order'][0])
-check('Оплатить' not in submitted and '/guest/pay' not in submitted, 'no payment UI')
-check('http://localhost:8080/orders/'+str(booking_id)+'/edit' in mail_text('Заявка с публичного сайта №'+str(booking_id),'office@example.invalid'), 'operator email opens native CRM pending-request detail')
-check(guest.request('/guest/create?type=2', confirm)[2] == order_url, 'HTTP double submit reuses result')
-check(Client().request('/guest/ticket?id=' + str(booking_id))[0] == 404, 'guest ticket needs order capability')
-status, body, _, headers = guest.request('/guest/ticket?id=' + str(booking_id))
-check(status == 200 and 'application/pdf' in headers.get('Content-Type','') and body.startswith('%PDF'), 'real PDF generation')
-
-recover = Client()
-_, body, _, _ = recover.request('/guest/print')
-status, body, _, _ = recover.request('/guest/print', {'_token':hidden(body,'_token'),'order_id':order_id,'email':'http-guest@example.invalid'})
-check(status == 200 and 'Код доступа' in body, 'guest access challenge delivered')
-text = mail_text('Код доступа', 'http-guest@example.invalid')
-code = re.search(r': (\d{6})', text)[1]
-status, body, url, _ = recover.request('/guest/print', {'_token':hidden(body,'_token'),'code':code})
-check(status == 200 and '/guest?order=' in url and 'HTTP TEST PASSENGER' in body, 'verified guest can recover own order')
-
-steps = Client()
+for path in ['/guest/create?type=2','/steps/create','/steps/step1','/steps/step2','/steps/step3','/transfer/create','/transfer/individual']:
+    status, page, url, headers = guest.request(path)
+    check(status == 200 and '/individual-transfer' in url and 'id="individual-booking"' not in page and 'no-store' in headers.get('Cache-Control',''), 'old guest GET cannot open booking form ' + path)
+    for post in [payload, {'_token':'stale-csrf','_submission':'stale-nonce','_preview':'stale-confirmation'}, {'_method':'GET'}]:
+        status, denied, _, _ = guest.request(path, post)
+        check(status == 403 and json.loads(denied)['code'] == 'authentication_required', 'anonymous preview/confirm/method override rejected ' + path)
+for path in ['/', '/individual-transfer', '/guest']:
+    status, page, _, _ = guest.request(path)
+    check(status == 200 and not re.search(r'href="/(?:guest/create|steps/(?:create|step[123])|transfer/(?:create|individual))(?:[/?"]|$)',page), 'no public guest booking links ' + path)
+_, page, _, _ = guest.request('/individual-transfer')
+check('href="https://max.ru/id442500019095_bot"' in page and 'api.qrserver.com/v1/create-qr-code/' in page and 'https%3A%2F%2Fmax.ru%2Fid442500019095_bot' in page and 'Для юридических лиц и ИП' in page and 'href="/login"' in page and 'href="/signup"' in page, 'existing MAX link and QR plus company login/registration')
+check(partner.request('/transfer/individual', payload | {'_token':'invalid','_submission':'invalid'})[0] == 400, 'authorized booking retains CSRF validation')
+check('http://localhost:8080/orders/'+str(partner_booking_id)+'/edit' in mail_text('Заявка с публичного сайта №'+str(partner_booking_id),'office@example.invalid'), 'operator email opens native CRM detail')
+status, body, _, headers = partner.request('/transfer/ticket?id=' + str(partner_booking_id))
+check(status == 200 and 'application/pdf' in headers.get('Content-Type','') and body.startswith('%PDF'), 'authorized PDF generation')
+# Legacy multi-step URLs remain usable only after authentication.
+steps = partner
 _, body, _, _ = steps.request('/steps/step1')
 route_fields = {key:value for key,value in payload.items() if key in ['booking[city1]','booking[city2]','booking[price_type]','booking[adres1]','booking[adres2]']}
 status, body, url, _ = steps.request('/steps/step1', route_fields | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission')})
-check(status == 200 and '/steps/step2' in url, 'legacy step 1 persists route')
+check(status == 200 and '/steps/step2' in url, 'authorized legacy step 1 persists route')
 trip_fields = {key:value for key,value in payload.items() if key not in route_fields and key != 'booking[policy]'}
 status, body, url, _ = steps.request('/steps/step2', trip_fields | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission')})
-check(status == 200 and '/steps/step3' in url, 'legacy step 2 validates passengers and trip')
+check(status == 200 and '/steps/step3' in url, 'authorized legacy step 2 validates trip')
 status, review, _, _ = steps.request('/steps/step3', {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission'),'booking[policy]':'1'})
-check(status == 200 and '11000' in review, 'legacy step 3 previews server price')
+check(status == 200 and '11000' in review, 'authorized legacy step 3 previews server price')
 status, body, url, _ = steps.request('/steps/step3', {'_token':hidden(review,'_token'),'_submission':hidden(review,'_submission'),'_preview':hidden(review,'_preview')})
-check(status == 200 and '/guest?order=' in url, 'legacy stepped booking completes')
+check(status == 200 and '/user/orders' in url, 'authorized legacy stepped booking completes')
+
+# Even a genuine, unexpired confirmation cannot be used after logout.
+expired = Client()
+login(expired)
+_, page, _, _ = expired.request('/transfer/individual')
+_, review, _, _ = expired.request('/transfer/individual', payload | {'_token':hidden(page,'_token'),'_submission':hidden(page,'_submission')})
+stale_confirm = {'_token':hidden(review,'_token'),'_submission':hidden(review,'_submission'),'_preview':hidden(review,'_preview')}
+expired.request('/logout', {'_csrf_token':hidden(review,'_csrf_token')})
+status, denied, _, _ = expired.request('/transfer/individual', stale_confirm)
+check(status == 403 and json.loads(denied)['code'] == 'authentication_required', 'genuine confirmation is rejected after logout')
+for client in [guest, partner]:
+    for path in ['/steps/setprice','/guest/setprice']:
+        status, result, _, _ = client.request(path + '?' + urllib.parse.urlencode({'city1':996,'city2':1,'date':flight,'passenger':1}))
+        check(status == 200 and json.loads(result)['price'] == 11000, 'shared AJAX quote preserved ' + path)
+    for path in ['/guest/setcartime','/steps/setcartime','/api/setcar']:
+        status, result, _, _ = client.request(path + '?' + urllib.parse.urlencode({'city1':996,'city2':1,'dateair':flight}))
+        check(status == 200 and 'out' in json.loads(result), 'shared AJAX time preserved ' + path)
 
 _, body, _, _ = partner.request('/profile')
 profile = {'profile['+field+']':hidden(body,'profile['+field+']') for field in ['name','phone','email','company_name','inn','ogrn','boss','boss_name']}
@@ -215,7 +225,7 @@ signup = {'_token':hidden(body,'_token'),'signup[name]':'HTTP TEST ORGANIZATION'
 status, body, url, _ = new.request('/signup', signup)
 check(status == 200 and '/resend-verification-email' in url, 'partner registration and company persisted')
 text = mail_text('Подтверждение email', email)
-link = re.search(r'http://localhost:8083(/user/verify-email\?token=\S+)', text)[1]
+link = re.search(r'http://localhost:' + urllib.parse.urlsplit(BASE).netloc.split(':')[-1] + r'(/user/verify-email\?token=\S+)', text)[1]
 check(new.request(link)[0] == 200, 'verification link works')
 check('/login' in login(Client(), email)[2], 'verification alone does not activate partner')
 
@@ -223,7 +233,7 @@ resetter = Client()
 _, body, _, _ = resetter.request('/user/password-reset')
 resetter.request('/user/password-reset', {'_token':hidden(body,'_token'),'email':'qa-other@example.invalid'})
 text = mail_text('Восстановление пароля', 'qa-other@example.invalid')
-link = re.search(r'http://localhost:8083(/user/reset-password\?token=\S+)', text)[1]
+link = re.search(r'http://localhost:' + urllib.parse.urlsplit(BASE).netloc.split(':')[-1] + r'(/user/reset-password\?token=\S+)', text)[1]
 _, body, _, _ = resetter.request(link)
 post = {'_token':hidden(body,'_token'),'password':'UpdatedLocalTest!234','password_repeat':'UpdatedLocalTest!234'}
 check('/login' in resetter.request(link,post)[2], 'legacy-compatible password reset')

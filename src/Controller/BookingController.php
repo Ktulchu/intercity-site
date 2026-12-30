@@ -41,6 +41,10 @@ final class BookingController extends AbstractController
     #[Route('/steps/step3', name: 'booking_step3', methods: ['GET','POST'])]
     public function form(Request $r,FormGuard $guard): Response
     {
+        if (!$this->identity()) {
+            if ($r->isMethod('POST')) { return $this->json(['code'=>'authentication_required','error'=>'Оформление на сайте доступно после входа в личный кабинет.'],403,['Cache-Control'=>'private, no-store']); }
+            $response=$this->redirectToRoute('site_individual');$response->headers->set('Cache-Control','private, no-store');return $response;
+        }
         $type=$r->query->getInt('type',2);if (!isset(IndividualPricing::VEHICLES[$type])) { throw $this->createNotFoundException(); }
         $user=$this->identity();$route=(string)$r->attributes->get('_route');$step=str_starts_with($route,'booking_step')?(int)substr($route,-1):0;
         $editId=$route==='booking_edit'?$r->query->getInt('id'):null;$row=null;$version='';$errors=[];$session=$r->getSession();

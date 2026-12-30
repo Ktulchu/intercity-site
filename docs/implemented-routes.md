@@ -2,6 +2,8 @@
 
 Фактические маршруты Symfony (`debug:router`) на 29.12.2026. Список CMS aliases ниже получен чтением локальной БД CRM. Закрытые маршруты требуют авторизации или подтверждения конкретного гостевого заказа.
 
+С 30.12.2026 создание и подтверждение индивидуальных заявок разрешено только после входа. Для неавторизованных GET старых маршрутов оформления возвращается перенаправление на `/individual-transfer`, POST — 403. Общие AJAX-методы сохраняются. Исторический гостевой просмотр/печать остаётся с прежней проверкой доступа. [Отчёт](account-only-booking.md).
+
 | Имя | Методы | URL |
 |---|---|---|
 | `account` | GET | `/account` |
@@ -22,6 +24,7 @@
 | `password_request_auth` | GET, POST | `/auth/password-reset` |
 | `password_reset` | GET, POST | `/user/reset-password` |
 | `password_reset_auth` | GET, POST | `/auth/reset-password` |
+| `site_individual` | GET | `/individual-transfer` |
 | `booking_new` | GET, POST | `/transfer/individual` |
 | `booking_create_legacy` | GET, POST | `/transfer/create` |
 | `guest_booking` | GET, POST | `/guest/create` |

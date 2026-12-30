@@ -56,6 +56,7 @@ final class PublicCatalog
 
     public function allowedUrl(string $path): bool
     {
+        if (preg_match('~^/(?:guest/create|steps/(?:create|step[123])|transfer/(?:create|individual))(?:[/?#]|$)~i', urldecode($path))) { return false; }
         return str_starts_with($path, '/') && !str_starts_with($path, '//') && !preg_match('~(?:oplata|raspisanie|groupe|group|/pay(?:/|$)|sberbank|/admin|/steps/(?:pay|success|fail))~iu', urldecode($path));
     }
 
@@ -73,7 +74,7 @@ final class PublicCatalog
         foreach (iterator_to_array($dom->getElementsByTagName('a')) as $link) {
             $url = $link->getAttribute('href');
             $path = parse_url($url, PHP_URL_PATH) ?: '';
-            if (($path !== '' && str_starts_with($path, '/') && !$this->allowedUrl($path)) || preg_match('~sberbank|securepayments|payment_url~i', $url)) {
+            if (($path !== '' && !$this->allowedUrl('/'.ltrim($path,'/'))) || preg_match('~sberbank|securepayments|payment_url~i', $url)) {
                 $link->parentNode?->removeChild($link);
             }
         }

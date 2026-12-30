@@ -28,11 +28,13 @@ $db=DriverManager::getConnection(['url'=>getenv('DATABASE_URL')]);
 same($db->fetchOne('SELECT DATABASE()'),'site_qa','isolated schema');
 $crmRepo=new App\Repository\OrderEditRepository($db);
 $crm=new App\Service\OrderService($crmRepo,new App\Service\OrderPaymentService($crmRepo),$db,new App\Service\Security\PersonalDataCipher(getenv('PASSENGER_DATA_KEY'),new Psr\Log\NullLogger()));
+same(App\Service\MaxTransferLink::BOT_URL,(new ReflectionClass(App\Controller\Max\MaxQrPrintController::class))->getConstant('BOT_URL'),'MAX bot link matches actual read-only CRM');
+same(App\Service\MaxTransferLink::QR_API_URL,(new ReflectionClass(App\Controller\Max\MaxQrPrintController::class))->getConstant('QR_API_URL'),'QR provider matches actual read-only CRM');
 $site=new IndividualPricing($db);$times=new IndividualTransferTime();$repo=new BookingRepository($db);
 $booking=new IndividualBooking($db,$site,$times,new PublicCatalog($db),$repo,new PersonalDataCipher(getenv('PASSENGER_DATA_KEY')),3);
 $flight=(new DateTimeImmutable('+12 days',new DateTimeZone('Europe/Moscow')))->setTime(2,0);
 $timestamp=$flight->getTimestamp();$text=$flight->format('Y-m-d\TH:i');
-$partners=[new LegacyUser(10,'qa-partner','unused','TEST',10,10,'qa-partner@example.invalid','+70000000000',1),new LegacyUser(13,'qa-customer','unused','TEST',10,9,'qa-customer@example.invalid','+70000000000',2),null];
+$partners=[new LegacyUser(10,'qa-partner','unused','TEST',10,10,'qa-partner@example.invalid','+70000000000',1),new LegacyUser(13,'qa-customer','unused','TEST',10,9,'qa-customer@example.invalid','+70000000000',2)];
 $db->beginTransaction();
 try {
     $untouched=$db->fetchAllAssociative('SELECT * FROM leeches WHERE id<=105 ORDER BY id');
