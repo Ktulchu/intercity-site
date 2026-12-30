@@ -1,0 +1,1 @@
+{% extends 'base.html.twig' %}{% block title %}Карта сайта — {{ site.sitename }}{% endblock %}{% block body %}<div class="container white-05 content-panel ptb-30"><h1>Карта сайта</h1><ul>{% for row in urls %}<li><a href="{{ row.url }}">{{ row.name }}</a></li>{% endfor %}</ul></div>{% endblock %}

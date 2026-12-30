@@ -1,0 +1,16 @@
+{
+  "environment": "local CRM only; no production connection",
+  "native_crm_forms_used": true,
+  "schema_and_crm_source_unchanged": true,
+  "existing_tariffs_preserved": true,
+  "finance_control_totals_unchanged": true,
+  "site_request_created": true,
+  "operator_review_and_acceptance": true,
+  "accepted_request_visible_in_crm_active_list": true,
+  "site_reflects_acceptance": true,
+  "cancellation_after_acceptance_blocked": true,
+  "passengers_and_compatible_encrypted_test_document_preserved": true,
+  "rollback_prepared": true,
+  "rollback_executed": false,
+  "details": "Private local journal: var/local-crm-integration/changes.json"
+}

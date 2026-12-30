@@ -1,0 +1,87 @@
+source,line,declared_route,parameters,migration_decision
+frontend/controllers/ApiController.php,29,/api/setdate,"$ddatetime, $reis",exclude_group_transfer
+frontend/controllers/ApiController.php,75,/api/city-list,,review_public_callers_and_schema_before_port
+frontend/controllers/ApiController.php,86,/api/getseo,"$filter, $language = 'ru'",exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/ApiController.php,127,/api/get-user,$id,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/ApiController.php,138,/api/user-card,"$code, $card",review_public_callers_and_schema_before_port
+frontend/controllers/ApiController.php,161,/api/bass-stop,$city,review_public_callers_and_schema_before_port
+frontend/controllers/ApiController.php,179,/api/setcar,"$datetime, $city1",review_public_callers_and_schema_before_port
+frontend/controllers/ApiController.php,209,/api/send,,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/ApiController.php,239,/api/saldo,,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/AuthController.php,63,/auth/login,,compatibility_alias_after_usage_review
+frontend/controllers/AuthController.php,101,/auth/logout,,compatibility_alias_after_usage_review
+frontend/controllers/AuthController.php,109,/auth/password-reset,,compatibility_alias_after_usage_review
+frontend/controllers/AuthController.php,145,/auth/reset-password,$token,compatibility_alias_after_usage_review
+frontend/controllers/AuxxController.php,25,/auxx/get-flight,"string $dateair, string $timeair, int $city1, int $city2",exclude_group_transfer
+frontend/controllers/BaseController.php,53,/base/index,string $modelClass = null,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/BaseController.php,64,/base/create,string $modelClass = null,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/BaseController.php,96,/base/delete,$id,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/CategoryController.php,26,/category/view,$id,port_public_scenario_with_authorization
+frontend/controllers/GuestController.php,34,/guest/index,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,47,/guest/pay,$id,exclude_online_payment
+frontend/controllers/GuestController.php,55,/guest/fail,,exclude_online_payment
+frontend/controllers/GuestController.php,61,/guest/print,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,87,/guest/ticket,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,103,/guest/success,,exclude_online_payment
+frontend/controllers/GuestController.php,112,/guest/del,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,142,/guest/create,$type,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,238,/guest/findreis,"$dateair, $city1, $city2",exclude_group_transfer
+frontend/controllers/GuestController.php,392,/guest/setcartime,"$dateair, $city1, $city2",port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,433,/guest/setprice,"$city1, $city2, $type, $date, $passenger = 1",port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/GuestController.php,483,/guest/null,,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/HookController.php,23,/hook/index,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/SiteController.php,42,/site/index,,port_public_scenario_with_authorization
+frontend/controllers/SiteController.php,76,/site/contact,,port_public_scenario_with_authorization
+frontend/controllers/SiteController.php,126,/site/confidecial,,port_public_scenario_with_authorization
+frontend/controllers/SiteController.php,141,/site/sitemap,,port_public_scenario_with_authorization
+frontend/controllers/SiteController.php,169,/site/xml,,port_public_scenario_with_authorization
+frontend/controllers/SiteController.php,207,/site/tag,,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/StepsController.php,33,/steps/step1,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,48,/steps/step2,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,74,/steps/step3,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,103,/steps/index,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,116,/steps/pay,$id,exclude_online_payment
+frontend/controllers/StepsController.php,124,/steps/fail,,exclude_online_payment
+frontend/controllers/StepsController.php,130,/steps/print,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,156,/steps/ticket,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,172,/steps/success,,exclude_online_payment
+frontend/controllers/StepsController.php,181,/steps/del,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,211,/steps/create,$type,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,301,/steps/findreis,"$dateair, $timeair, $city1, $city2",exclude_group_transfer
+frontend/controllers/StepsController.php,433,/steps/setcartime,"$dateair, $timeair, $city1, $city2",port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,460,/steps/setprice,"$city1, $city2, $type, $date",port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/StepsController.php,509,/steps/null,,exclude_maintenance_or_unsafe_generic_endpoint
+frontend/controllers/TelegaController.php,19,/telega/index,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/TgramController.php,17,/tgram/index,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/TgramController.php,28,/tgram/send,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/TgramController.php,38,/tgram/view,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/TgramController.php,48,/tgram/sendmail,,exclude_generic_crud_or_operational_integration_review_live_usage
+frontend/controllers/TransferController.php,20,/transfer/index,,exclude_group_transfer
+frontend/controllers/TransferController.php,33,/transfer/create,"int $type, int $city",port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,60,/transfer/groupe,$reis,exclude_group_transfer
+frontend/controllers/TransferController.php,92,/transfer/individual,,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,115,/transfer/price,$city,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,131,/transfer/update,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,166,/transfer/raspisanie,"$dateair, $timeair, $city1, $city2",exclude_group_transfer
+frontend/controllers/TransferController.php,189,/transfer/ticket,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,205,/transfer/ticket-html,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/TransferController.php,225,/transfer/delete,$id,port_individual_only_types_2_3_4_with_owner_check_no_payment
+frontend/controllers/UserController.php,71,/user/orders,,port_own_account_read_only_group_history_without_actions
+frontend/controllers/UserController.php,85,/user/close,,port_own_account_read_only_group_history_without_actions
+frontend/controllers/UserController.php,102,/user/booking,,port_own_account_read_only_group_history_without_actions
+frontend/controllers/UserController.php,128,/user/payment,,port_own_account_read_only_group_history_without_actions
+frontend/controllers/UserController.php,145,/user/login,,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,178,/user/logout,,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,186,/user/password-reset,,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,220,/user/reset-password,$token,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,244,/user/signup,,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,280,/user/verify-email,$token,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,303,/user/resend-verification-email,,port_public_scenario_with_authorization
+frontend/controllers/UserController.php,319,/user/profile,,port_public_scenario_with_authorization
+frontend/web/javascript/jquery/TransferController.php,49,/transfer/index,,exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,67,/transfer/create,"$type, $reis = null",exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,106,/transfer/setdate,"$ddatetime, $reis",exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,129,/transfer/raspisanie,,exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,151,/transfer/update,$id,exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,171,/transfer/delete,$id,exclude_php_from_public_assets
+frontend/web/javascript/jquery/TransferController.php,195,/transfer/import,,exclude_php_from_public_assets

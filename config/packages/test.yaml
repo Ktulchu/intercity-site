@@ -1,0 +1,9 @@
+when@test:
+    framework:
+        session:
+            name: INTERCITY_SITE_TEST
+    security:
+        firewalls:
+            main:
+                remember_me:
+                    name: INTERCITY_SITE_TEST_REMEMBER

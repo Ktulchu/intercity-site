@@ -1,6 +1,18 @@
 framework:
     secret: '%env(APP_SECRET)%'
-    session: true
+    session:
+        name: INTERCITY_SITE
+        cookie_httponly: true
+        cookie_samesite: lax
+        cookie_secure: auto
+        gc_maxlifetime: 7200
     csrf_protection: true
     router:
         default_uri: '%env(DEFAULT_URI)%'
+    rate_limiter:
+        public_forms:
+            policy: fixed_window
+            limit: 10
+            interval: '15 minutes'
+    mailer:
+        dsn: '%env(MAILER_DSN)%'

@@ -1,0 +1,3 @@
+<div class="table-responsive"><table class="table table-striped"><thead><tr><th>Направление</th><th>Легковой автомобиль</th><th>Минивен</th><th>Микроавтобус</th><th>Действует</th></tr></thead><tbody>
+{% for price in prices %}<tr><td>{{ price.city_name_ru }} — Москва</td><td>{{ price.price2 }} ₽</td><td>{{ price.price3 }} ₽</td><td>{{ price.price4 }} ₽</td><td>{{ price.date_start|date('d.m.Y','Europe/Moscow') }} — {{ price.date_end|date('d.m.Y','Europe/Moscow') }}</td></tr>{% endfor %}
+</tbody></table></div>

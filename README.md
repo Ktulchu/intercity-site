@@ -1,46 +1,61 @@
-# Intercity Site
+# InterCity — публичный сайт
 
-Separate public website and passenger account for the existing Intercity CRM.
+Symfony 7.4 / PHP 8.3, самостоятельный публичный сайт и кабинет поверх существующей БД CRM. Перенесены выбранные публичные ресурсы старого сайта и его оформление. Административная часть, расписание, групповой трансфер и онлайн-оплата отсутствуют. Исторические групповые заявки видны только строками общей истории владельца, без действий.
 
-## Compatibility
+Текущий результат и ограничения: [отчёт реализации](docs/implementation-status.md). Полный [список маршрутов](docs/implemented-routes.md), [аудит](docs/legacy-audit.md), [план](docs/migration-plan.md).
 
-- PHP >= 8.3, Symfony 7.4.* (same declared Symfony line as `Ktulchu/intercity` CRM).
-- Shared MySQL schema, **no site-owned migrations or schema updates**.
-- CRM dev DB: MySQL 8.0 (currently CRM uses `8.0.46`). Production reportedly uses MySQL **5.7.13**; verify compatibility and integration against that server before deployment, and set `MYSQL_SERVER_VERSION=5.7.13` in production. MySQL 5.7 is end-of-life; plan an upgrade separately.
-- Local target: `C:\Сайты\intercity`. The CRM should remain in a different directory.
+## Локальный запуск
 
-## Local setup (Windows PowerShell)
+Рабочая директория: `C:/Сайты/intercity`. Старый сайт и CRM не копируются и не изменяются.
+
+1. Создать `.env.local` из `.env.local.example`. Указать реквизиты **локальной** CRM, независимый случайный APP_SECRET, DEFAULT_URI и совместимый с CRM PASSENGER_DATA_KEY. Секреты не коммитить.
+2. Запустить существующую локальную БД CRM. В варианте `compose.crm.yaml` сайт подключается к сети `intercity44crm_default`, серверу `intercity44_mysql`. Другую сеть можно задать переменной `CRM_NETWORK` в окружении Compose.
+3. Выполнить:
 
 ```powershell
-cd 'C:\Сайты'
-git clone https://github.com/Ktulchu/intercity-site.git intercity
-cd 'C:\Сайты\intercity'
-Copy-Item .env .env.local
-# Edit .env.local with the actual CRM development DB credentials and port.
-docker compose build
-docker compose run --rm php composer install
-docker compose up -d
-# http://localhost:8081
+cd 'C:/Сайты/intercity'
+./tools/start-local.ps1
 ```
 
-The site Docker Compose **does not start its own MySQL**. Reuse the CRM development database via `host.docker.internal:<published CRM mysql port>`; alternatively attach both stacks to one shared Docker network and use its service alias. CRM's original compose file does not publish MySQL, so configure an explicit dev-only port before using the example DATABASE_URL. Set the correct value in `.env.local`, which Symfony reads inside the mounted container; Docker Compose must not override it. Do not copy production credentials to the site repository.
+Сайт: <http://localhost:8082>. Почта перехватывается Mailpit: <http://localhost:8026>. CRM может одновременно работать на своём порту 8080. Docker volume для vendor ускоряет PHP на Windows; runtime, сессии, журнал submit и очередь писем находятся в отдельном volume сайта. Порты и подсети настраиваются через SITE_PORT, MAILPIT_PORT, SITE_SUBNET.
 
-## Implemented
+`-Standalone` у скрипта отключает присоединение к сети CRM; в этом случае DATABASE_URL должен указывать на уже доступный сервер БД. Собственную MySQL обычный Compose сайта не создаёт. Не запускать migrations/schema:update/database:create для общей БД.
 
-- Public landing page, separate responsive layout, and login using CRM `user` table (`username`, `password_hash`, `status`).
-- Separate security firewall and account route; only legacy role `9` (customer) is accepted; CRM administrative and partner accounts are excluded. This remains a pilot identity model, not verified passenger ownership.
-- Account page sends `Cache-Control: private, no-store`.
-- PWA manifest, SVG icon, install prompt, service worker caching **only public static assets**, never personal account pages.
+Опциональный `compose.crm-preview.yaml` нужен только для проверки параллельного запуска, когда отсутствует PHP-контейнер локальной CRM. Он использует существующий образ CRM, монтирует её исходники **только для чтения**, а runtime размещает в новом volume. Не включать этот профиль при уже работающем CRM PHP с сетевым именем `php`.
 
-## Remaining before launch
+## Проверки
 
-1. Confirm how *passengers* authenticate: CRM's `user` table distinguishes legacy roles 9 (customer), 10 (partner), 20 (administrator). The login currently allows role 9 only, but this is **not proof** of passenger ownership: verify identity and customer/order links before exposing it publicly.
-2. Inventory existing public frontend, endpoints and bookings from the deployed site; port **only** selected pages/forms, not CRM admin code.
-3. Link trips to authenticated customer via an audited owner relation, validate IDOR prevention; add booking, trips, ticket and payment features only afterward.
-4. Check production MySQL 5.7.13 compatibility, data schemas, session isolation, security boundaries and secure HTTPS deployment.
-5. Generate 192x192 and 512x512 PNG icons and test PWA installability and mobile layout on Android/iOS. Currently SVG icon is a placeholder.
-6. Run `composer validate`, PHP lint, Symfony container/router and functional/security tests in a working PHP environment.
+```powershell
+docker compose -f compose.yaml -f compose.crm.yaml exec -T site_php composer validate --no-check-publish
+docker compose -f compose.yaml -f compose.crm.yaml exec -T site_php php bin/console lint:container
+docker compose -f compose.yaml -f compose.crm.yaml exec -T site_php php bin/console lint:twig templates
+docker compose -f compose.yaml -f compose.crm.yaml exec -T site_php php tools/check-crm.php
+python -B tools/audit_legacy.py --verify
+```
 
-### Important
+Изолированный стенд запускает **точно MySQL 5.7.13**, собственную синтетическую БД `site_qa`, сайт на 8083 и Mailpit на 8027. Стенд не подключён к сети CRM. Сначала собрать образ и заполнить vendor скриптом запуска выше либо аналогичными командами CI.
 
-This repository is a **starter**, not a production-ready migration. Do not deploy it publicly with the pilot legacy role-9 account access until customer identity and ownership rules are resolved. It does not write to the database, and no existing frontend or business logic has yet been copied.
+```powershell
+docker compose -f tests/compose.yaml up -d --wait
+docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
+docker compose -f tests/compose.yaml exec -T php php tests/acceptance.php
+docker compose -f tests/compose.yaml exec -T php php tests/mail_delivery.php
+docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
+docker compose -f tests/compose.yaml exec -T --user www-data php php bin/console cache:clear --env=test
+python -B tests/http_acceptance.py
+```
+
+`fixture.php` пересоздаёт только тестовые таблицы, проверяя APP_ENV, имя/хост БД и точную версию MySQL. Его нельзя выполнять с реквизитами общей CRM. Пароли в fixtures относятся исключительно к синтетическим аккаунтам.
+
+## Эксплуатация
+
+- Для production установить `MYSQL_SERVER_VERSION=5.7.13`, независимые секреты, HTTPS и настоящий SMTP. Production DDL/права/доставка пока не проверены.
+- Роли 9/10 допускаются только при status=10, служебный гостевой user 3 и администраторы исключены. Владение заявкой проверяется в SQL. Новые партнёры требуют ручной активации оператором CRM.
+- Заявка записывается одной транзакцией со статусом 1. Цена, владелец, время, вместимость и допустимость изменения определяются сервером. После принятия/назначения/учтённого платежа изменение запрещено. Финансовые таблицы сайт только читает.
+- После сбоя SMTP письмо сохраняется в `var/mail-retry` с правами 0600. Повтор: `php bin/console app:mail:retry` от пользователя www-data; в эксплуатации запускать раз в минуту. Просроченные коды/ссылки удаляются. Доставка at-least-once: сбой процесса после приёма SMTP может повторить письмо, но не заявку.
+- Журнал `var/submissions` предотвращает повторный submit. При неизвестном результате транзакции запись остаётся pending, повтор блокируется до проверки оператором. Не удалять runtime volume между отправкой и разбором такого случая.
+- PWA сохраняет только явный список статических файлов и общую offline-страницу. Личные HTML/PDF, ответы API, формы и POST не кэшируются. Для настоящего мобильного устройства нужен HTTPS; localhost разрешён для проверки в браузере.
+
+После отдельного разрешения пользователя штатными формами CRM подготовлены локальные тестовые тарифы на ограниченный тестовый срок. Сквозная заявка создана сайтом и принята оператором CRM. Изменения и откат описаны в [журнале тестовых данных](docs/local-crm-test-data.md); production не затрагивался. Для ссылок оператору настроить CRM_BASE_URI. До принятия заявка открывается по ссылке из письма, после принятия появляется в основном списке CRM.
+
+Merge и production deployment в этот этап не входят.

@@ -1,0 +1,60 @@
+name: intercity-site-qa
+services:
+  mysql:
+    image: mysql:5.7.13
+    environment:
+      MYSQL_DATABASE: site_qa
+      MYSQL_USER: site_qa
+      MYSQL_PASSWORD: qa-only-password
+      MYSQL_ROOT_PASSWORD: qa-only-root
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci', '--sql-mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,ONLY_FULL_GROUP_BY']
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER --silent']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ['127.0.0.1:8027:8025']
+  php:
+    image: intercity-site-php:latest
+    working_dir: /var/www/html
+    volumes:
+      - ../:/var/www/html
+      - vendor:/var/www/html/vendor
+      - runtime:/var/www/html/var
+    command: ['sh', '-c', 'chown www-data:www-data /var/www/html/var && exec php-fpm']
+    environment:
+      APP_ENV: test
+      APP_DEBUG: '0'
+      COMPOSER_HOME: /tmp/composer
+      COMPOSER_ROOT_VERSION: dev-main
+      APP_SECRET: isolated-qa-only-secret-not-for-production
+      DEFAULT_URI: http://localhost:8083
+      DATABASE_URL: mysql://site_qa:qa-only-password@mysql:3306/site_qa?charset=utf8mb4
+      MYSQL_SERVER_VERSION: 5.7.13
+      PASSENGER_DATA_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+      BOOKING_GUEST_USER_ID: '3'
+      MAILER_DSN: smtp://mailpit:1025
+      MAIL_FROM: qa@intercity.invalid
+    depends_on:
+      mysql: {condition: service_healthy}
+    networks:
+      default:
+        aliases: [site_php]
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ../:/var/www/html:ro
+      - ../docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ['127.0.0.1:8083:80']
+    depends_on: [php]
+networks:
+  default:
+    ipam:
+      config: [{subnet: '10.248.45.0/24'}]
+volumes:
+  vendor:
+    external: true
+    name: intercity-site_vendor
+  runtime:
