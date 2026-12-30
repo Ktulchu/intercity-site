@@ -144,7 +144,7 @@ def prepare(crm, journal):
     for tier in [1,2]:
         _,body,_=crm.request('/price-list/create')
         fields=form(body,'/price-list/create')
-        fields.update({'price1':'0','price2':str(source['price2']),'price3':str(source['price3']),'price4':str(source['price4']),'city':'996','price_type':str(tier),'dstart':start.isoformat(),'dend':end.isoformat(),'status':'1'})
+        fields.update({'price1':str(source['price1']),'price2':str(source['price2']),'price3':str(source['price3']),'price4':str(source['price4']),'city':'996','price_type':str(tier),'dstart':start.isoformat(),'dend':end.isoformat(),'status':'1'})
         previous_ids={int(p['id']) for p in inspect('prices')['prices']}
         journal['pending_price_input']=fields
         save(journal)
