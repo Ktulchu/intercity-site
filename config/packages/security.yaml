@@ -28,7 +28,7 @@ security:
                 login_path: site_login
                 check_path: site_login
                 enable_csrf: true
-                default_target_path: account
+                default_target_path: site_home
             logout:
                 path: site_logout
                 target: site_home

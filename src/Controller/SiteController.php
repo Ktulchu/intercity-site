@@ -20,7 +20,7 @@ final class SiteController extends AbstractController
     #[Route('/auth/login', name: 'site_login_auth', methods: ['GET'])]
     public function login(PageResponder $pages, AuthenticationUtils $auth): Response
     {
-        if ($this->getUser()) { return $this->redirectToRoute('account'); }
+        if ($this->getUser()) { return $this->redirectToRoute('site_home'); }
         return $pages->render('site/login.html.twig', ['last_username' => $auth->getLastUsername(), 'error' => $auth->getLastAuthenticationError()]);
     }
     #[Route('/logout', name: 'site_logout', methods: ['POST'])]
