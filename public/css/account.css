@@ -133,3 +133,31 @@
  .account-password-action { padding-top: 0; }
  .account-profile-actions .account-primary { width: 100%; justify-content: center; }
 }
+
+/* Individual transfer: authenticated layout only */
+.user-layout .account-booking { max-width: 1200px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.account-booking-heading h1 { margin: 0 0 8px; font-size: 30px; font-weight: 600; }
+.account-booking-subtitle { color: #627078; margin: 0 0 24px; }
+.user-layout .account-booking .account-booking-section { min-width: 0; padding: 22px; margin: 0 0 20px; background: #fff; border: 1px solid #e0e5e8; border-radius: 10px; }
+.user-layout .account-booking .account-booking-section legend { float: left; width: 100%; padding: 0 0 14px; margin: 0 0 20px; border: 0; border-bottom: 1px solid #edf0f2; font-size: 19px; font-weight: 600; color: #263238; }
+.account-booking-section legend .fa { color: #9a6a0c; margin-right: 8px; }
+.account-booking-section legend + * { clear: both; }
+.user-layout .account-booking label { font-size: 13px; font-weight: 600; color: #46535b; }
+.user-layout .account-booking .form-control { min-height: 42px; border: 1px solid #d5dce0; border-radius: 6px; box-shadow: none; }
+.user-layout .account-booking .form-control:focus { border-color: #b98216; box-shadow: 0 0 0 2px rgba(234,167,23,.18); }
+.account-booking .help-block { font-size: 12px; color: #627078; }
+.account-vehicle { margin-top: 20px; margin-bottom: 0; max-width: 540px; }
+.user-layout .account-booking .passenger-row { margin: 0 0 12px; padding: 14px 0 0; border: 1px solid #e0e5e8; border-radius: 8px; background: #f8fafb; }
+.user-layout .account-booking .notice-price { background: #fff9eb; border: 1px solid #e6d9b8; border-radius: 8px; padding: 16px; font-weight: 600; color: #78530c; }
+.user-layout .account-booking-note,.user-layout .account-booking .summary-panel { padding: 22px; background: #fff; border: 1px solid #e0e5e8; border-radius: 10px; margin-bottom: 20px; }
+.account-booking-note textarea { min-height: 100px; resize: vertical; }
+.user-layout .account-booking-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 0; }
+.user-layout .account-booking-submit .btn-warning { background: #eaa717; color: #222; border-color: #eaa717; font-weight: 600; }
+.user-layout .account-booking-submit .btn { border-radius: 6px; }
+.user-layout .account-booking .checkbox { margin: 20px 0 8px; }
+@media(max-width: 767px) {
+ .account-booking-heading h1 { font-size: 25px; }
+ .user-layout .account-booking .account-booking-section,.user-layout .account-booking-note,.user-layout .account-booking .summary-panel { padding: 16px; }
+ .user-layout .account-booking .passenger-row { padding-top: 12px; }
+ .user-layout .account-booking-submit .btn-warning { width: 100%; }
+}
