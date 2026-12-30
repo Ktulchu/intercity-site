@@ -109,8 +109,8 @@ document.addEventListener('DOMContentLoaded', () => {
   schedule();
 });
 
-// Reveal collapsed passenger fields before native validation focuses them.
+// Reveal either account accordion before native validation focuses its field.
 document.addEventListener('invalid', function (event) {
-  const details = event.target.closest?.('#account-passenger-details');
+  const details = event.target.closest?.('.account-accordion');
   if (details) details.open = true;
 }, true);

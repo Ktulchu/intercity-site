@@ -162,20 +162,20 @@
  .user-layout .account-booking-submit .btn-warning { width: 100%; }
 }
 
-.account-passenger-details > summary { cursor: pointer; font-size: 19px; font-weight: 600; color: #263238; }
-.account-passenger-details > summary .fa { color: #9a6a0c; margin-right: 8px; }
-.account-passenger-hint { display: inline-block; font-size: 12px; font-weight: 400; color: #627078; margin-left: 10px; }
-.account-passenger-details[open] > summary { padding-bottom: 14px; border-bottom: 1px solid #edf0f2; }
-.account-passenger-details[open] .account-passenger-hint { display: none; }
-.account-passenger-content { padding-top: 18px; }
+.account-accordion > summary { cursor: pointer; font-size: 19px; font-weight: 600; color: #263238; }
+.account-accordion > summary .fa { color: #9a6a0c; margin-right: 8px; }
+.account-accordion-hint { display: inline-block; font-size: 12px; font-weight: 400; color: #627078; margin-left: 10px; }
+.account-accordion[open] > summary { padding-bottom: 14px; border-bottom: 1px solid #edf0f2; }
+.account-accordion[open] .account-accordion-hint { display: none; }
+.account-accordion-content { padding-top: 18px; }
 
-/* Passenger accordion: explicit layout and disclosure state */
-.user-layout .account-passenger-details > summary { display: flex; align-items: center; gap: 12px; list-style: none; padding: 4px 0; }
-.account-passenger-details > summary::-webkit-details-marker { display: none; }
-.account-passenger-title { display: inline-flex; align-items: center; gap: 6px; }
-.account-passenger-details > summary .account-passenger-chevron { margin: 0 0 0 auto; color: #627078; font-size: 15px; transition: transform .18s ease; }
-.user-layout .account-passenger-details[open] > summary { padding-bottom: 16px; }
-.account-passenger-details[open] > summary .account-passenger-chevron { transform: rotate(180deg); }
-.user-layout .account-passenger-details:not([open]) > .account-passenger-content { display: none !important; }
-.user-layout .account-passenger-details[open] > .account-passenger-content { padding-top: 20px; }
-@media(max-width: 600px) { .account-passenger-details > summary .account-passenger-hint { display: none; } }
+/* Shared account accordions: spacing and disclosure state. */
+.user-layout .account-accordion > summary { display: flex; align-items: center; gap: 12px; list-style: none; padding: 4px 0; }
+.account-accordion > summary::-webkit-details-marker { display: none; }
+.account-accordion-title { display: inline-flex; align-items: center; gap: 6px; }
+.account-accordion > summary .account-accordion-chevron { margin: 0 0 0 auto; color: #627078; font-size: 15px; transition: transform .18s ease; }
+.user-layout .account-accordion[open] > summary { padding-bottom: 16px; }
+.account-accordion[open] > summary .account-accordion-chevron { transform: rotate(180deg); }
+.user-layout .account-accordion:not([open]) > .account-accordion-content { display: none !important; }
+.user-layout .account-accordion[open] > .account-accordion-content { padding-top: 20px; }
+@media(max-width: 600px) { .account-accordion > summary .account-accordion-hint { display: none; } }

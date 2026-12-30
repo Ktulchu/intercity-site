@@ -20,10 +20,20 @@ function setup(from='996',to='1') {
     fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}))};
   vm.runInNewContext(fs.readFileSync(process.env.BOOKING_JS||'public/js/public.js','utf8'),context);
   events.DOMContentLoaded();
-  return {elements,pending,service,flush(){for(const [id,fn] of timers){timers.delete(id);fn();}},change(id,value,event='input'){const e=elements['booking-'+id];e.value=value;e.listeners[event]();}};
+  return {elements,pending,service,invalid(target){events.invalid({target});},flush(){for(const [id,fn] of timers){timers.delete(id);fn();}},change(id,value,event='input'){const e=elements['booking-'+id];e.value=value;e.listeners[event]();}};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function reply(request,body,ok=true){request.resolve({ok,json:async()=>body});await tick();}
+
+test('native validation reveals the corresponding shared account accordion',()=>{
+  const s=setup();
+  for(const id of ['account-passenger-details','account-services-details']) {
+    const panel={id,open:false};
+    s.invalid({closest:selector=>{assert.equal(selector,'.account-accordion');return panel;}});
+    assert.equal(panel.open,true);
+  }
+  s.invalid({closest:()=>null});
+});
 
 test('CRM class threshold and full passenger range override the hidden client vehicle',()=>{
   const s=setup();
