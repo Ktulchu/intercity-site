@@ -32,6 +32,9 @@ reject(fn()=>$times->calculate(2530,1,'2027-01-01T02:00'),'manual city rejected 
 reject(fn()=>$times->calculate(996,996,'2027-01-01T02:00'),'identical cities rejected');
 $flight=(new DateTimeImmutable('+10 days',new DateTimeZone('Europe/Moscow')))->setTime(2,0);
 $input=['city1'=>'996','city2'=>'1','price_type'=>'2','pasenger'=>'1','flight_datetime'=>$flight->format('Y-m-d\TH:i'),'air'=>'QA123','adres1'=>'TEST FROM','adres2'=>'TEST TO','person'=>'TEST','phone'=>'+70000000000','email'=>'qa@example.invalid','policy'=>'1','passengers'=>[['name'=>'TEST','passport'=>'TEST']],'out'=>'invalid client value','arrival'=>'2000-01-01T00:00','price1'=>'1'];
+reject(fn()=>$booking->prepare(array_replace($input,['flight_datetime'=>'2000-01-01T12:00']),$user),'server still rejects a past flight without JavaScript');
+$nearFlight=(new DateTimeImmutable('+2 hours',new DateTimeZone('Europe/Moscow')))->format('Y-m-d\TH:i');
+reject(fn()=>$booking->prepare(array_replace($input,['flight_datetime'=>$nearFlight]),$user),'server still rejects calculated departure in the past');
 $db->beginTransaction();
 try {
     $prepared=$booking->prepare($input,$user)['values'];

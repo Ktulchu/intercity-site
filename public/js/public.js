@@ -55,8 +55,65 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   let timer, quoteAbort, timeAbort, revision=0;
   const timeMessage=document.getElementById('time-message'), quoteMessage=document.getElementById('quote-message'), quoteError=document.getElementById('quote-error');
+  const flightInput=get('flight_datetime'), dateModal=document.getElementById('booking-date-modal');
+  const dateWarning='Выбранная дата уже прошла. Мы не сможем принять заявку на трансфер. Пожалуйста, укажите актуальную дату и время';
+  let noticeTimer, dateNotified=false, modalOpen=false, returnFocus, calculatedDeparture;
+  // Compare calendar values on the same Moscow wall clock. UTC is used only
+  // as a timezone-independent numeric representation, never as the input zone.
+  const calendarTime=value=>{
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value||'')) return null;
+    const date=new Date(value+':00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,16)===value?date.getTime():null;
+  };
+  const moscowClock=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const moscowNow=()=>{
+    const now=new Date(), parts={};
+    moscowClock.formatToParts(now).forEach(part=>{parts[part.type]=part.value;});
+    return Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second))+now.getUTCMilliseconds();
+  };
+  const timeKey=()=>[get('city1')?.value,get('city2')?.value,flightInput?.value].join(':');
+  const dateIssue=()=>{
+    const now=moscowNow(), flight=calendarTime(flightInput?.value);
+    if(flight!==null && flight<now) return {field:flightInput,message:dateWarning};
+    const departure=automaticTime()?(calculatedDeparture?.key===timeKey()?calculatedDeparture.value:''):get('out')?.value;
+    const out=calendarTime(departure);
+    if(out!==null && out<=now) return {field:automaticTime()?flightInput:get('out'),message:'Время отправления трансфера уже прошло. Укажите актуальную дату и время.'};
+    return null;
+  };
+  const showDateWarning=field=>{
+    if(dateNotified || modalOpen) return;
+    dateNotified=true;returnFocus=field;
+    if(dateModal && window.jQuery?.fn?.modal) {
+      modalOpen=true;window.jQuery(dateModal).modal({backdrop:'static',show:true});
+    } else {
+      window.alert('Некорректная дата поездки\n\n'+dateWarning);field?.focus();
+    }
+  };
+  if(dateModal && window.jQuery?.fn?.modal) {
+    const modal=window.jQuery(dateModal);
+    modal.on('hidden.bs.modal',()=>{modalOpen=false;returnFocus?.focus();});
+    modal.on('shown.bs.modal',()=>dateModal.querySelector('button')?.focus());
+  }
+  const invalidateCalculations=()=>{
+    ++revision;clearTimeout(timer);timeAbort?.abort();quoteAbort?.abort();
+  };
+  const clearDateState=()=>{
+    flightInput?.removeAttribute('aria-invalid');get('out')?.removeAttribute('aria-invalid');
+  };
+  const rejectDate=(issue,notify=false,immediate=false)=>{
+    invalidateCalculations();clearTimeout(noticeTimer);clearDateState();
+    issue.field?.setAttribute('aria-invalid','true');
+    if(automaticTime()) {get('out').value='';get('arrival').value='';}
+    timeMessage.textContent=issue.message;quoteMessage.textContent='Стоимость уточняется';
+    quoteError.textContent='';quoteError.hidden=true;
+    if(immediate) {
+      if(dateNotified && !modalOpen) issue.field?.focus();
+      else showDateWarning(issue.field);
+    } else if(notify && !dateNotified) noticeTimer=setTimeout(()=>showDateWarning(issue.field),350);
+  };
   const recalculate=async(current)=>{
-    if (!get('flight_datetime')?.value || !get('city1') || !get('city2') || current!==revision) return;
+    if (calendarTime(flightInput?.value)===null || !get('city1') || !get('city2') || current!==revision) return;
+    const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
     const common={city1:get('city1').value,city2:get('city2').value};
     const date=get('flight_datetime').value;
     // Both requests use the same snapshot and run independently. Abort alone is
@@ -66,16 +123,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const response=await fetch(url+'?'+new URLSearchParams(params),{signal:controller.signal,credentials:'same-origin',cache:'no-store'});
         const result=await response.json();
         if(current!==revision) return;
+        const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
         if(!response.ok) throw new Error(result.error||'Не удалось выполнить расчёт.');
         success(result);
-      } catch(error) {if(current===revision && error.name!=='AbortError') failure(error);}
+      } catch(error) {
+        if(current===revision && error.name!=='AbortError') {
+          const issue=dateIssue();if(issue) rejectDate(issue,true);else failure(error);
+        }
+      }
     };
     if(automaticTime()) {
       timeAbort=new AbortController();
       request('/guest/setcartime',{...common,dateair:date},timeAbort,result=>{
-        if(!result.out || !result.arrival) throw new Error('Не удалось рассчитать время.');
+        if(calendarTime(result.out)===null || !result.arrival) throw new Error('Не удалось рассчитать время.');
+        calculatedDeparture={key:timeKey(),value:result.out};
+        const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
         get('out').value=result.out;get('arrival').value=result.arrival;
-        timeMessage.textContent='';
+        timeMessage.textContent='';dateNotified=false;clearDateState();
       },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
     }
     quoteAbort=new AbortController();
@@ -89,19 +153,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
   let previousRoute=[get('city1')?.value,get('city2')?.value].join(':');
-  const schedule=()=>{
-    ++revision;clearTimeout(timer);timeAbort?.abort();quoteAbort?.abort();
+  const schedule=event=>{
+    invalidateCalculations();clearTimeout(noticeTimer);clearDateState();
     syncTimeFields();passengers();
     if(!get('flight_datetime')) return;
     const route=[get('city1').value,get('city2').value].join(':');
     if(automaticTime() || route!==previousRoute) {get('out').value='';get('arrival').value='';}
     previousRoute=route;
+    const issue=dateIssue();
+    if(issue) {rejectDate(issue,event?.type==='change'||event?.type==='blur');return;}
+    if(!automaticTime() && calendarTime(flightInput.value)!==null) dateNotified=false;
     timeMessage.textContent=automaticTime()?(get('flight_datetime').value?'Рассчитываем время…':'Укажите дату и время авиарейса.'):'Укажите время отправления и прибытия вручную.';
-    quoteMessage.textContent=get('flight_datetime').value?'Рассчитываем…':'Стоимость уточняется';
+    quoteMessage.textContent=calendarTime(flightInput.value)!==null?'Рассчитываем…':'Стоимость уточняется';
     quoteError.textContent='';quoteError.hidden=true;
     const current=revision;timer=setTimeout(()=>recalculate(current),250);
   };
   ['city1','city2','flight_datetime','pasenger'].forEach(id=>['input','change'].forEach(event=>get(id)?.addEventListener(event,schedule)));
+  flightInput?.addEventListener('blur',schedule);
+  ['input','change','blur'].forEach(event=>get('out')?.addEventListener(event,schedule));
+  form.addEventListener('submit',event=>{
+    const issue=dateIssue();
+    if(issue) {event.preventDefault();rejectDate(issue,true,true);}
+  });
   form.querySelectorAll('[name^="booking[services]"]').forEach(input=>input.addEventListener('input',schedule));
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
   // Submitting during calculation is safe: POST always recalculates on the server
