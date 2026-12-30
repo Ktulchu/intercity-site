@@ -1,4 +1,5 @@
-{% extends 'base.html.twig' %}{% block title %}{{ content.title|default(site.sitename) }}{% endblock %}{% block head %}<meta name="description" content="{{ content.meta_description|default(site.description|default('')) }}"><meta property="og:type" content="website"><meta property="og:title" content="{{ content.h1|default(site.sitename) }}"><meta property="og:image" content="{{ canonical_root }}{{ site.image }}"><link rel="canonical" href="{{ canonical_root }}/">{% endblock %}
+{% extends 'base.html.twig' %}{% block title %}{{ content.title|default(site.sitename) }}{% endblock %}{% block head %}<meta name="description" content="{{ content.meta_description|default(site.description|default('')) }}"><meta property="og:type" content="website"><meta property="og:title" content="{{ content.h1|default(site.sitename) }}"><meta property="og:image" content="{{ canonical_root }}{{ site.image }}"><link rel="canonical" href="{{ canonical_root }}/">{% if not app.user %}<link rel="stylesheet" href="/css/home.css?v=mobile-visual-20261230">{% endif %}{% endblock %}
+{% block body_class %}{% if not app.user %}home-page{% endif %}{% endblock %}
 {% block body %}{% if app.user %}<section class="account-dashboard">
     <div class="account-welcome"><h1>Личный кабинет</h1><p>Добро пожаловать, {{ app.user.name }}</p></div>
     <div class="account-hero">
@@ -16,4 +17,9 @@
         <a class="account-card" href="{{ card[0] }}"><span class="account-card-icon"><i class="fa {{ card[1] }}" aria-hidden="true"></i></span><span class="account-card-copy"><strong>{{ card[2] }}</strong><span>{{ card[3] }}</span></span><i class="fa fa-angle-right" aria-hidden="true"></i></a>
         {% endfor %}
     </div>
-</section>{% else %}{% include 'site/transfer-access.html.twig' %}{% endif %}{% endblock %}
+</section>{% else %}{% include 'site/home-access.html.twig' %}{% endif %}{% endblock %}
+
+{% block guest_footer %}{% include 'site/home-footer.html.twig' %}{% endblock %}
+{% block scripts %}{% if not app.user %}<script src="/js/vue.min.js" defer></script><script src="/js/home.js?v=20261230" defer></script>{% endif %}{% endblock %}
+
+{% block header_logo %}<picture><img class="brand-logo" src="/userdata/images/IC_logo_png.png" alt="{{ site.sitename }}"></picture>{% endblock %}
