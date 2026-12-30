@@ -1,0 +1,37 @@
+<div class="container">
+  <section id="home-access" class="col-sm-8 center-block white-05 home-access" aria-labelledby="home-access-title">
+    <h1 id="home-access-title">Индивидуальный трансфер</h1>
+    <div class="home-tabs" role="tablist" aria-label="Выберите тип клиента" @keydown="onTabKeydown">
+      <button id="private-tab" type="button" role="tab" aria-controls="private-panel" aria-selected="true" :aria-selected="active === 'private' ? 'true' : 'false'" :tabindex="active === 'private' ? 0 : -1" :class="{active: active === 'private'}" @click="active = 'private'">Частным лицам</button>
+      <button id="business-tab" type="button" role="tab" aria-controls="business-panel" aria-selected="false" tabindex="-1" :aria-selected="active === 'business' ? 'true' : 'false'" :tabindex="active === 'business' ? 0 : -1" :class="{active: active === 'business'}" @click="active = 'business'">Юридическим лицам и ИП</button>
+    </div>
+    <div id="private-panel" role="tabpanel" aria-labelledby="private-tab" :hidden="active !== 'private'" tabindex="0">
+      <div class="home-max">
+        <a class="home-qr" href="{{ max_bot_url }}" target="_blank" rel="noopener noreferrer" aria-label="Открыть бот трансфера в MAX">
+          <img src="{{ max_qr_url }}" width="240" height="240" alt="QR-код для перехода в бот трансфера в MAX" referrerpolicy="no-referrer">
+        </a>
+        <div class="home-max-copy">
+          <h2>Ваш трансфер — в MAX</h2>
+          <p>Откройте наш бот, чтобы оформить заявку на индивидуальный трансфер, посмотреть активные заявки и получать уведомления о поездке.</p>
+          <p>Отсканируйте QR-код камерой телефона или перейдите в бот по кнопке.</p>
+          <a class="btn btn-warning btn-lg" href="{{ max_bot_url }}" target="_blank" rel="noopener noreferrer">Перейти в MAX <i class="fa fa-angle-right" aria-hidden="true"></i></a>
+          <p class="home-hint">Если QR-код не загрузился, воспользуйтесь кнопкой перехода.</p>
+        </div>
+      </div>
+    </div>
+    <div id="business-panel" role="tabpanel" aria-labelledby="business-tab" hidden :hidden="active !== 'business'" tabindex="0">
+      <div class="home-business">
+        <h2>Вход в личный кабинет</h2>
+        <p>Оформляйте заявки для вашей организации и просматривайте историю поездок.</p>
+        <form action="{{ path('site_login') }}" method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+          <div class="form-group"><label for="home-username">Email или логин</label><input id="home-username" type="text" name="_username" class="form-control" autocomplete="username" required maxlength="255"></div>
+          <div class="form-group"><label for="home-password">Пароль</label><input id="home-password" type="password" name="_password" class="form-control" autocomplete="current-password" required></div>
+          <div class="home-login-actions"><button type="submit" class="btn btn-warning">Войти</button><a href="/user/password-reset">Забыли пароль?</a></div>
+          <p class="home-register">Нет личного кабинета? <a href="{{ path('signup') }}">Регистрация</a></p>
+        </form>
+      </div>
+    </div>
+    <noscript><p>Для юридических лиц и ИП: <a href="/login">вход в личный кабинет</a> или <a href="/signup">регистрация</a>.</p></noscript>
+  </section>
+</div>
