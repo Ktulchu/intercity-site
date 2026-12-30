@@ -168,3 +168,14 @@
 .account-passenger-details[open] > summary { padding-bottom: 14px; border-bottom: 1px solid #edf0f2; }
 .account-passenger-details[open] .account-passenger-hint { display: none; }
 .account-passenger-content { padding-top: 18px; }
+
+/* Passenger accordion: explicit layout and disclosure state */
+.user-layout .account-passenger-details > summary { display: flex; align-items: center; gap: 12px; list-style: none; padding: 4px 0; }
+.account-passenger-details > summary::-webkit-details-marker { display: none; }
+.account-passenger-title { display: inline-flex; align-items: center; gap: 6px; }
+.account-passenger-details > summary .account-passenger-chevron { margin: 0 0 0 auto; color: #627078; font-size: 15px; transition: transform .18s ease; }
+.user-layout .account-passenger-details[open] > summary { padding-bottom: 16px; }
+.account-passenger-details[open] > summary .account-passenger-chevron { transform: rotate(180deg); }
+.user-layout .account-passenger-details:not([open]) > .account-passenger-content { display: none !important; }
+.user-layout .account-passenger-details[open] > .account-passenger-content { padding-top: 20px; }
+@media(max-width: 600px) { .account-passenger-details > summary .account-passenger-hint { display: none; } }
