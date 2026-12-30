@@ -16,11 +16,12 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Twig\Environment;
 
 final class BookingController extends AbstractController
 {
-    public function __construct(private readonly PageResponder $pages,private readonly PublicCatalog $catalog,private readonly BookingRepository $bookings,private readonly IndividualBooking $booking,private readonly IndividualPricing $pricing,private readonly IndividualTransferTime $times,private readonly PersonalDataCipher $cipher,private readonly SubmissionRegistry $submissions,private readonly SiteMailer $mail,private readonly Connection $db) {}
+    public function __construct(private readonly PageResponder $pages,private readonly PublicCatalog $catalog,private readonly BookingRepository $bookings,private readonly IndividualBooking $booking,private readonly IndividualPricing $pricing,private readonly IndividualTransferTime $times,private readonly PersonalDataCipher $cipher,private readonly SubmissionRegistry $submissions,private readonly SiteMailer $mail,private readonly Connection $db,#[Autowire('%env(CRM_BASE_URI)%')] private readonly string $crmUri) {}
     private function identity(): ?LegacyUser { $user=$this->getUser();return $user instanceof LegacyUser?$user:null; }
     private function allowed(Request $r): array { return $r->getSession()->get('guest_orders',[]); }
     private function context(Request $r): string
@@ -91,7 +92,7 @@ final class BookingController extends AbstractController
                     $email=$user?->email??(string)$data['email'];
                     $text='Заявка №'.$result['id'].' '.($editId?'изменена':'получена').".\nОператор проверит и подтвердит поездку.\nТелефон: 8 910-956-0033.\n".rtrim($this->getParameter('site_uri'),'/').($user?'/user/orders':'/guest/print');
                     if (!$this->mail->send($email,'Заявка №'.$result['id'].' — InterCity',$text)) { $this->addFlash('warning','Заявка сохранена, но письмо пока не доставлено. Номер заявки: '.$result['id']); }
-                    $this->mail->send((string)($this->catalog->settings()['email']??''),'Заявка с публичного сайта №'.$result['id'],'Получена индивидуальная заявка №'.$result['id'].'. Проверьте её в CRM.');
+                    $this->mail->send((string)($this->catalog->settings()['email']??''),'Заявка с публичного сайта №'.$result['id'],'Получена индивидуальная заявка №'.$result['id'].".\nОткройте карточку, проверьте данные и примите заявку:\n".rtrim($this->crmUri,'/').'/orders/'.$result['id']."/edit\nДо принятия заявка не входит в основной список активных заказов CRM.");
                 }
                 $this->addFlash('success','Заявка №'.$result['id'].' сохранена. Ожидайте подтверждения оператором.');return $this->afterSubmit($result,$r);
             } catch (\DomainException $e) { $errors[]=$e->getMessage(); }

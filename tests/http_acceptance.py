@@ -113,6 +113,7 @@ check(status == 200 and '/guest?order=' in order_url and 'Заявки полу�
 booking_id = int(re.search(r'Заявка №(\d+)', submitted)[1])
 order_id = int(urllib.parse.parse_qs(urllib.parse.urlsplit(order_url).query)['order'][0])
 check('Оплатить' not in submitted and '/guest/pay' not in submitted, 'no payment UI')
+check('http://localhost:8080/orders/'+str(booking_id)+'/edit' in mail_text('Заявка с публичного сайта №'+str(booking_id),'office@example.invalid'), 'operator email opens native CRM pending-request detail')
 check(guest.request('/guest/create?type=2', confirm)[2] == order_url, 'HTTP double submit reuses result')
 check(Client().request('/guest/ticket?id=' + str(booking_id))[0] == 404, 'guest ticket needs order capability')
 status, body, _, headers = guest.request('/guest/ticket?id=' + str(booking_id))
