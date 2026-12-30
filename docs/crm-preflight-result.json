@@ -1,27 +1,27 @@
 {
-    "server_version": "8.0.46",
-    "missing_tables": [],
-    "guest_system_account_valid": true,
-    "active_current_individual_tariffs": 0,
-    "public_pages": 15,
-    "public_shortcode_usage": {
-        "ShowPrice": 1,
-        "ShowRaspisanie": 1
-    },
-    "public_urls": [
-        "\/pamyatka-passazhiru",
-        "\/blog",
-        "\/pravila",
-        "\/user-soglashenie",
-        "\/blog\/udobnyj-transfer-kostroma-–-domodedovo",
-        "\/blog\/transfer-kostroma-–-sheremetevo:-prostoj-sposob-popast-v-aeroport",
-        "\/blog\/komfort-i-udobstvo-transfera-kostroma---vnukovo",
-        "\/blog\/transfer-kostroma-–-yaroslavskij-vokzal",
-        "\/blog\/transfer-kostroma-–-leningradskij-vokzal",
-        "\/blog\/kostroma-kurskij-vokzal",
-        "\/blog\/zakazat-taksi-kostroma-–-moskva",
-        "\/ceny",
-        "\/contact"
-    ],
-    "missing_required_insert_columns": []
+  "server_version": "8.0.46",
+  "missing_tables": [],
+  "guest_system_account_valid": true,
+  "public_pages": 15,
+  "public_shortcode_usage": {
+    "ShowPrice": 1,
+    "ShowRaspisanie": 1
+  },
+  "public_urls": [
+    "/pamyatka-passazhiru",
+    "/blog",
+    "/pravila",
+    "/user-soglashenie",
+    "/blog/udobnyj-transfer-kostroma-–-domodedovo",
+    "/blog/transfer-kostroma-–-sheremetevo:-prostoj-sposob-popast-v-aeroport",
+    "/blog/komfort-i-udobstvo-transfera-kostroma---vnukovo",
+    "/blog/transfer-kostroma-–-yaroslavskij-vokzal",
+    "/blog/transfer-kostroma-–-leningradskij-vokzal",
+    "/blog/kostroma-kurskij-vokzal",
+    "/blog/zakazat-taksi-kostroma-–-moskva",
+    "/ceny",
+    "/contact"
+  ],
+  "missing_required_insert_columns": [],
+  "individual_tariffs_available": true
 }
