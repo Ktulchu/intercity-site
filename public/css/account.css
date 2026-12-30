@@ -60,3 +60,52 @@
  .account-footer a:last-child { margin-left: 0; }
 }
 @media print { .user-layout .account-topbar,.user-layout .account-sidebar,.user-layout .account-footer { display: none !important; } .user-layout .wrap { padding: 0 !important; margin: 0; } }
+
+/* Account lists and financial statement */
+.account-data-page { max-width: 1500px; margin: 0 auto; min-width: 0; }
+.account-page-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.account-page-heading h1 { font-size: 30px; font-weight: 600; margin: 0 0 8px; }
+.account-page-heading p { margin: 0; color: #627078; overflow-wrap: anywhere; }
+.account-data-panel { background: #fff; border: 1px solid #e0e5e8; border-radius: 10px; min-width: 0; }
+.account-tabs { display: flex; flex-wrap: wrap; gap: 20px; padding: 0 20px; border-bottom: 1px solid #e0e5e8; }
+.account-tabs a { padding: 16px 2px 13px; border-bottom: 3px solid transparent; color: #56636b; text-decoration: none; }
+.account-tabs a.is-active { color: #263238; border-bottom-color: #eaa717; font-weight: 600; }
+.account-filter { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 20px; }
+.account-search { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.account-search .form-group { margin: 0; }
+.account-search input { width: 270px; max-width: 100%; }
+.account-result-count,.account-muted { color: #627078; font-size: 12px; }
+.account-data-panel .table-responsive { overflow-x: auto; margin: 0; }
+.account-data-table { margin: 0; font-size: 13px; }
+.account-data-table > thead > tr > th { background: #f5f7f8; color: #56636b; font-size: 12px; font-weight: 600; border-bottom: 1px solid #e0e5e8; padding: 12px 14px; vertical-align: middle; }
+.account-data-table > tbody > tr > td { border-top: 1px solid #edf0f2; padding: 14px; vertical-align: top; }
+.account-data-table > tbody > tr:hover { background: #fafbfc; }
+.account-order-id { white-space: nowrap; }
+.account-route-end { margin-top: 6px; }
+.account-money { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.account-status { display: inline-block; padding: 4px 8px; border-radius: 5px; background: #edf0f2; color: #46535b; font-size: 12px; }
+.account-status-1 { background: #fff1ce; color: #805800; }
+.account-status-2 { background: #e8edf0; color: #46535b; }
+.account-status-5 { background: #e4f3e9; color: #24633b; }
+.account-status-6 { background: #e5effb; color: #285c91; }
+.account-payment { margin-top: 6px; }
+.account-data-table .booking-actions { min-width: 112px; gap: 5px; }
+.account-data-table .booking-actions .btn { border-radius: 5px; padding: 5px 8px; }
+.account-data-table .account-empty { padding: 40px 20px; text-align: center; color: #627078; }
+.account-pagination { padding: 0 20px; }
+.account-balance { display: flex; align-items: center; gap: 16px; background: #fff9eb; border: 1px solid #e6d9b8; border-radius: 10px; padding: 22px; margin-bottom: 24px; }
+.account-balance strong { display: block; font-size: 28px; font-variant-numeric: tabular-nums; margin-top: 4px; overflow-wrap: anywhere; }
+.account-table-title { font-size: 18px; font-weight: 600; padding: 20px; margin: 0; }
+.account-income { color: #24633b; }
+.account-expense { color: #a33b35; }
+.account-statement-table td:nth-child(2) { white-space: nowrap; }
+@media(max-width: 600px) {
+ .account-page-heading h1 { font-size: 25px; }
+ .account-tabs { gap: 12px; padding: 0 12px; font-size: 13px; }
+ .account-filter { padding: 14px 12px; }
+ .account-search { width: 100%; }
+ .account-search .form-group { flex: 1; min-width: 140px; }
+ .account-search input { width: 100%; }
+ .account-data-table { min-width: 850px; }
+ .account-statement-table { min-width: 620px; }
+}
