@@ -35,6 +35,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (count) { count.max=String(capacity); if (Number(count.value)>capacity) count.value=String(capacity); }
     form.querySelectorAll('[data-passenger]').forEach(row=>{ const active=Number(row.dataset.passenger)<Number(count?.value||1);row.hidden=!active;row.querySelectorAll('input').forEach(input=>input.disabled=!active); });
   };
+  const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return ['1','996'].includes(a)&&['1','996'].includes(b)&&a!==b;};
+  const syncTimeFields=()=>{
+    const row=document.getElementById('booking-transfer-times');
+    if(row && document.body.classList.contains('user-layout')) {
+      const automatic=automaticTime();
+      row.hidden=automatic;
+      row.style.display=automatic?'none':'';
+    }
+  };
   let timer, quoteAbort, timeAbort;
   const recalculate=async()=>{
     if (!get('flight_datetime')?.value || !get('city1') || !get('city2')) return;
@@ -47,10 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
     quoteAbort?.abort();quoteAbort=new AbortController();
     try {const response=await fetch('/guest/setprice?'+new URLSearchParams({...common,type:vehicle.value,passenger:count?.value||'1',date}),{signal:quoteAbort.signal,credentials:'same-origin'});const result=await response.json();document.getElementById('quote-message').textContent=response.ok?'Стоимость поездки: '+result.price+' ₽':result.error;}catch(error){if(error.name!=='AbortError')document.getElementById('quote-message').textContent='Стоимость будет проверена перед отправкой.';}
   };
-  const schedule=()=>{passengers();clearTimeout(timer);timer=setTimeout(recalculate,250);};
+  const schedule=()=>{syncTimeFields();passengers();clearTimeout(timer);timer=setTimeout(recalculate,250);};
   ['city1','city2','flight_datetime','price_type','pasenger'].forEach(id=>get(id)?.addEventListener('change',schedule));
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
-  passengers(); if (get('flight_datetime')?.value) recalculate();
+  syncTimeFields(); passengers(); if (get('flight_datetime')?.value) recalculate();
 });
 
 // Reveal collapsed passenger fields before native validation focuses them.
