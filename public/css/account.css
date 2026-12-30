@@ -161,3 +161,10 @@
  .user-layout .account-booking .passenger-row { padding-top: 12px; }
  .user-layout .account-booking-submit .btn-warning { width: 100%; }
 }
+
+.account-passenger-details > summary { cursor: pointer; font-size: 19px; font-weight: 600; color: #263238; }
+.account-passenger-details > summary .fa { color: #9a6a0c; margin-right: 8px; }
+.account-passenger-hint { display: inline-block; font-size: 12px; font-weight: 400; color: #627078; margin-left: 10px; }
+.account-passenger-details[open] > summary { padding-bottom: 14px; border-bottom: 1px solid #edf0f2; }
+.account-passenger-details[open] .account-passenger-hint { display: none; }
+.account-passenger-content { padding-top: 18px; }

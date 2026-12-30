@@ -52,3 +52,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
   passengers(); if (get('flight_datetime')?.value) recalculate();
 });
+
+// Reveal collapsed passenger fields before native validation focuses them.
+document.addEventListener('invalid', function (event) {
+  const details = event.target.closest?.('#account-passenger-details');
+  if (details) details.open = true;
+}, true);
