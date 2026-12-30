@@ -31,8 +31,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const get=id=>document.getElementById('booking-'+id);
   const count=get('pasenger'), vehicle=get('price_type');
   const passengers=()=>{
-    const capacity=Number(vehicle?.selectedOptions?.[0]?.dataset.capacity || vehicle?.dataset.capacity || 8);
-    if (count) { count.max=String(capacity); if (Number(count.value)>capacity) count.value=String(capacity); }
+    const number=Math.max(1,Math.min(99,Number(count?.value)||1));
+    if (count) {count.max='99';if(Number(count.value)>99) count.value='99';}
+    if (vehicle) vehicle.value=number<=3?'2':'4';
+    const label=get('vehicle-label');
+    if (label) label.value=number<=3?'Легковой автомобиль':'Микроавтобус';
     form.querySelectorAll('[data-passenger]').forEach(row=>{ const active=Number(row.dataset.passenger)<Number(count?.value||1);row.hidden=!active;row.querySelectorAll('input').forEach(input=>input.disabled=!active); });
   };
   const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return ['1','996'].includes(a)&&['1','996'].includes(b)&&a!==b;};
@@ -73,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
       },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
     }
     quoteAbort=new AbortController();
-    request('/guest/setprice',{...common,type:vehicle.value,passenger:count?.value||'1',date},quoteAbort,result=>{
+    request('/guest/setprice',{...common,passenger:count?.value||'1',date},quoteAbort,result=>{
       if(!Number.isFinite(Number(result.price))) throw new Error('Не удалось рассчитать стоимость.');
       quoteMessage.textContent='Стоимость поездки: '+result.price+' ₽';
     },error=>{quoteMessage.textContent=error.message+' Стоимость будет проверена перед подтверждением.';});
@@ -90,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     quoteMessage.textContent=get('flight_datetime').value?'Рассчитываем стоимость…':'Стоимость рассчитывается по дате поездки';
     const current=revision;timer=setTimeout(()=>recalculate(current),250);
   };
-  ['city1','city2','flight_datetime','price_type','pasenger'].forEach(id=>['input','change'].forEach(event=>get(id)?.addEventListener(event,schedule)));
+  ['city1','city2','flight_datetime','pasenger'].forEach(id=>['input','change'].forEach(event=>get(id)?.addEventListener(event,schedule)));
   form.querySelectorAll('[name^="booking[services]"]').forEach(input=>input.addEventListener('input',schedule));
   document.getElementById('swap-route')?.addEventListener('click',()=>{[get('city1').value,get('city2').value]=[get('city2').value,get('city1').value];[get('adres1').value,get('adres2').value]=[get('adres2').value,get('adres1').value];schedule();});
   // Submitting during calculation is safe: POST always recalculates on the server

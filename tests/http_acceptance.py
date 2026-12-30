@@ -114,20 +114,22 @@ for from_city, to_city, anchor, out, arrival in [
     check('no-store' in headers.get('Cache-Control', ''), 'time API is never cached')
 for query in [{'city1':1,'city2':1,'dateair':flight}, {'city1':2530,'city2':1,'dateair':flight}, {'city1':996,'city2':1,'dateair':'invalid'}]:
     check(partner.request('/guest/setcartime?' + urllib.parse.urlencode(query))[0] == 422, 'time API rejects invalid/manual input ' + str(query))
-for client, retail_car in [(partner,10000),(customer,11000),(guest,11000)]:
-    for vehicle, passengers, price in [(2,1,retail_car),(2,4,retail_car),(3,5,13000),(4,8,16000)]:
+for client, retail_car in [(partner,11000),(customer,11000),(guest,11000)]:
+    for vehicle, passengers, price in [(2,1,retail_car),(3,3,retail_car),(2,4,16000),(3,5,16000),(4,8,16000),(2,99,16000)]:
         for from_city,to_city in [(996,1),(1,996)]:
             query = {'city1':from_city,'city2':to_city,'date':flight,'type':vehicle,'passenger':passengers}
             status, result, _, headers = client.request('/guest/setprice?' + urllib.parse.urlencode(query))
-            check(status == 200 and json.loads(result)['price'] == price and 'no-store' in headers.get('Cache-Control',''), 'quote API role/vehicle/capacity/direction ' + str(query))
-for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {'city1':996,'city2':1,'type':2,'passenger':5,'date':flight}]:
-    check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/capacity')
+            check(status == 200 and json.loads(result)['price'] == price and json.loads(result)['price2'] == price and json.loads(result)['price_type'] == (2 if passengers <= 3 else 4) and 'no-store' in headers.get('Cache-Control',''), 'quote API role/vehicle/capacity/direction ' + str(query))
+for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {'city1':996,'city2':996,'type':2,'passenger':5,'date':flight}]:
+    check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/route')
 _, body, _, _ = partner.request('/transfer/individual')
 check(re.search(r'id="booking-transfer-times"\s+hidden style="display:none"', body) is not None, 'automatic time row hidden in server HTML before JavaScript')
-check('/js/public.js?v=booking-20261230' in body, 'versioned script bypasses previous service worker cache')
-check('no-cache' in guest.request('/js/public.js?v=booking-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
+check('/js/public.js?v=booking-crm-20261230' in body, 'versioned script bypasses previous service worker cache')
+check(re.search(r'data-passenger="98"\s+hidden', body) is not None, 'inactive passenger rows hidden before JavaScript')
+check(re.search(r'<input\s+disabled[^>]*id="passenger-98-name"', body) is not None, 'inactive passenger fields disabled before native validation')
+check('no-cache' in guest.request('/js/public.js?v=booking-crm-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
 status, preview, _, _ = partner.request('/transfer/individual', payload | {'_token':hidden(body,'_token'),'_submission':hidden(body,'_submission'),'booking[out]':'','booking[arrival]':''})
-check(status == 200 and 'Стоимость: 10000 ₽' in preview and 'Проверьте заявку' in preview, 'submit before async time/price completes reaches server review')
+check(status == 200 and 'Стоимость: 11000 ₽' in preview and 'Проверьте заявку' in preview, 'submit before async time/price completes reaches server review')
 _, body, _, _ = partner.request('/transfer/individual?city=2530')
 check(re.search(r'id="booking-transfer-times"\s*>', body) is not None, 'manual route visible in server HTML')
 status, body, _, _ = guest.request('/guest/create?type=2')

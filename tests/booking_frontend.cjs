@@ -9,9 +9,8 @@ function setup(from='996',to='1') {
   const elements={}, events={}, pending=[], timers=new Map();let sequence=0;
   const element=(value='')=>({value,hidden:false,required:false,style:{},dataset:{},listeners:{},textContent:'',
     addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(){return [];}});
-  for(const [id,value] of Object.entries({city1:from,city2:to,flight_datetime:'2027-01-02T02:00',out:'old',arrival:'old',price_type:'2',pasenger:'1'})) elements['booking-'+id]=element(value);
+  for(const [id,value] of Object.entries({city1:from,city2:to,flight_datetime:'2027-01-02T02:00',out:'old',arrival:'old',price_type:'2','vehicle-label':'',pasenger:'1'})) elements['booking-'+id]=element(value);
   for(const id of ['individual-booking','booking-transfer-times','time-message','quote-message']) elements[id]=element();
-  elements['booking-price_type'].selectedOptions=[{dataset:{capacity:'4'}}];
   const service=element('0');
   elements['individual-booking'].querySelectorAll=selector=>selector.startsWith('[name^=')?[service]:[];
   const document={getElementById:id=>elements[id]||null,querySelector:()=>null,
@@ -25,6 +24,17 @@ function setup(from='996',to='1') {
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function reply(request,body,ok=true){request.resolve({ok,json:async()=>body});await tick();}
+
+test('CRM class threshold and full passenger range override the hidden client vehicle',()=>{
+  const s=setup();
+  for(const [count,type,name] of [['1','2','Легковой автомобиль'],['3','2','Легковой автомобиль'],['4','4','Микроавтобус'],['99','4','Микроавтобус'],['3','2','Легковой автомобиль']]) {
+    s.elements['booking-price_type'].value='3';s.change('pasenger',count);
+    assert.equal(s.elements['booking-price_type'].value,type);
+    assert.equal(s.elements['booking-vehicle-label'].value,name);
+    assert.equal(s.elements['booking-pasenger'].max,'99');
+  }
+  s.change('pasenger','100');assert.equal(s.elements['booking-pasenger'].value,'99');
+});
 
 test('automatic directions hide controls but preserve enabled named inputs; manual routes stay visible',()=>{
   for(const [from,to,hidden] of [['996','1',true],['1','996',true],['2530','1',false],['1','1',false]]) {
@@ -73,7 +83,7 @@ test('switch to manual, empty date and stale error responses never restore autom
   assert.ok(!s.elements['quote-message'].textContent.includes('old error'));
   s.flush();assert.equal(s.pending.length,2);
 });
-test('API failure clears automatic values and allows server review; service, passenger and vehicle changes refresh quote',async()=>{
+test('API failure clears automatic values and allows server review; passenger changes determine vehicle and refresh quote',async()=>{
   const s=setup();s.flush();
   await reply(s.pending[0],{error:'failure'},false);await reply(s.pending[1],{error:'Нет тарифа'},false);
   assert.equal(s.elements['booking-out'].value,'');
@@ -81,10 +91,9 @@ test('API failure clears automatic values and allows server review; service, pas
   assert.ok(s.elements['quote-message'].textContent.includes('Нет тарифа'));
   // There is no client-side submit lock; a POST always reaches server validation.
   assert.equal(s.elements['individual-booking'].listeners.submit,undefined);
-  s.elements['booking-price_type'].selectedOptions=[{dataset:{capacity:'5'}}];
-  s.change('price_type','3');s.change('pasenger','5');s.service.listeners.input();s.flush();
+  s.change('pasenger','5');s.service.listeners.input();s.flush();
   const params=new URL(s.pending.at(-1).url,'http://test').searchParams;
-  assert.equal(params.get('type'),'3');assert.equal(params.get('passenger'),'5');
+  assert.equal(params.has('type'),false);assert.equal(params.get('passenger'),'5');assert.equal(s.elements['booking-price_type'].value,'4');
   const offline=setup();offline.flush();offline.pending.forEach(r=>r.reject(new Error('Network unavailable')));await tick();
   assert.equal(offline.elements['booking-out'].value,'');
   assert.ok(offline.elements['time-message'].textContent.includes('сервером'));

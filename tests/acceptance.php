@@ -24,13 +24,11 @@ $f=$flight->format('Y-m-d\TH:i');
 $out=$times->calculate(1,996,$f);check($out['out']===$flight->modify('+1 hour')->format('Y-m-d\TH:i') && $out['arrival']===$flight->modify('+7 hours')->format('Y-m-d\TH:i'),'CRM intervals from Moscow');
 $out=$times->calculate(996,1,$f);check($out['out']===$flight->modify('-9 hours')->format('Y-m-d\TH:i') && $out['arrival']===$flight->modify('-3 hours')->format('Y-m-d\TH:i'),'CRM intervals to Moscow');
 rejects(fn()=>$times->calculate(1,1,$f),'reject same-city time calculation');
-foreach ([2=>[4,10000,9800],3=>[5,13000,12700],4=>[8,16000,15600]] as $type=>[$seats,$retail,$net]) {
- $quote=$pricing->quote(996,1,$type,$seats,$flight->getTimestamp(),1,10);check($quote['price1']===$retail&&$quote['price2']===$net,'vehicle '.$type.' capacity and confirmed company commission mapping');
- rejects(fn()=>$pricing->quote(996,1,$type,$seats+1,$flight->getTimestamp(),1,10),'vehicle '.$type.' capacity overflow');
+foreach ([1=>11000,3=>11000,4=>16000,8=>16000,99=>16000] as $count=>$retail) {
+ $quote=$pricing->quote(996,1,$count,$flight->getTimestamp());check($quote['price1']===$retail&&$quote['price2']===$retail,'CRM passenger class and equal prices '.$count);
 }
-rejects(fn()=>$pricing->quote(996,1,1,1,$flight->getTimestamp(),1,10),'no group price calculation');
-rejects(fn()=>$pricing->quote(996,1,2,1,1600000000,1,10),'expired/missing tariff is not substituted');
-$quote=$pricing->quote(996,1,2,1,$flight->getTimestamp(),2);check($quote['price1']===11000&&$quote['price2']===11000,'guest quote has no removed bank commission');
+rejects(fn()=>$pricing->quote(996,1,1,1600000000),'expired/missing tariff is not substituted');
+$quote=$pricing->quote(996,1,1,$flight->getTimestamp());check($quote['price1']===11000&&$quote['price2']===11000,'latest tariff category and no individual commission');
 $plain='TEST DOCUMENT';$encrypted=$cipher->encrypt($plain);check(str_starts_with($encrypted,'enc:v1:')&&$cipher->decrypt($encrypted)===$plain&&$cipher->decrypt($plain)===$plain,'CRM-compatible encrypted and legacy passenger documents');
 $input=['city1'=>'996','city2'=>'1','price_type'=>'2','pasenger'=>'1','flight_datetime'=>$f,'air'=>'QA123','adres1'=>'Тестовая улица 1','adres2'=>'Тестовая остановка','person'=>'TEST CONTACT','phone'=>'+70000000000','email'=>'guest@example.invalid','policy'=>'1','note'=>'TEST ONLY','services'=>[1=>'1'],'passengers'=>[['name'=>'TEST PASSENGER','passport'=>$plain,'phone'=>'','birthday'=>'2000-01-01']]];
 $payments=$db->fetchAllAssociative('SELECT * FROM payments ORDER BY payment_id');
@@ -40,11 +38,11 @@ $before=$db->fetchAssociative('SELECT * FROM leeches WHERE id=102');
 rejects(fn()=>$booking->save($input,$user,null,102,$repo->version($repo->owned(102,$user))),'accepted order rejects edit');
 check($before===$db->fetchAssociative('SELECT * FROM leeches WHERE id=102'),'accepted order unchanged');
 $created=$booking->save($input,$user);$saved=$repo->owned($created['id'],$user);
-check((int)$saved['status']===1&&(int)$saved['price1']===10000&&(int)$saved['price2']===9800,'site creates unaccepted individual request with server quote');
+check((int)$saved['status']===1&&(int)$saved['price1']===11000&&(int)$saved['price2']===11000,'site creates unaccepted individual request with server quote');
 check(str_starts_with($repo->passengers($created['id'])[0]['user_id'],'enc:v1:'),'passenger document persisted encrypted');
 $poison=$input;$poison['user_id']=11;$poison['status']=5;$poison['price1']=1;$poison['payment']=999;
 $second=$booking->save($poison,$user);$saved=$repo->owned($second['id'],$user);
-check((int)$saved['user_id']===10&&(int)$saved['status']===1&&(int)$saved['price1']===10000&&(int)$saved['payment']===0,'mass assignment cannot change owner/status/price/payment');
+check((int)$saved['user_id']===10&&(int)$saved['status']===1&&(int)$saved['price1']===11000&&(int)$saved['payment']===0,'mass assignment cannot change owner/status/price/payment');
 $old=$repo->owned(104,$user);$stale=$repo->version($old);$db->update('leeches',['note'=>'manager changed'],['id'=>104]);
 rejects(fn()=>$booking->save($input,$user,null,104,$stale),'stale edit does not overwrite CRM update');
 $current=$repo->owned(104,$user);$booking->save($input,$user,null,104,$repo->version($current));check((int)$repo->owned(104,$user)['status']===1,'unaccepted own order can be edited');

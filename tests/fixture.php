@@ -22,9 +22,16 @@ $schema=[
  'content'=>'category_id INT PRIMARY KEY,anons TEXT,description LONGTEXT,meta_description VARCHAR(255),meta_keywords VARCHAR(255),title VARCHAR(512),h1 VARCHAR(255)',
  'alias'=>'id INT AUTO_INCREMENT PRIMARY KEY,node INT,url VARCHAR(500),controller VARCHAR(100),action VARCHAR(100),date_modyficle DATE',
  'requisites'=>'id INT PRIMARY KEY,name VARCHAR(500),inn VARCHAR(100),ogrn VARCHAR(100),adres VARCHAR(500)',
+ 'payment_types'=>'id INT PRIMARY KEY,name VARCHAR(100),status INT',
+ 'schedule'=>'id INT PRIMARY KEY,date_start INT,date_end INT,status INT',
+ 'flights'=>'id INT PRIMARY KEY,id_schedule INT,city1 INT,city2 INT,time1 TIME,time2 TIME',
+ 'max_payment_evidence'=>'id INT PRIMARY KEY,max_id BIGINT,status VARCHAR(50),viewed_at DATETIME NULL,received_at DATETIME',
+ 'profile'=>'id INT PRIMARY KEY,max_id BIGINT,is_driver INT,person TEXT,first_name VARCHAR(100),last_name VARCHAR(100),phone VARCHAR(30)',
 ];
 foreach ($schema as $table=>$columns) { $db->executeStatement('DROP TABLE IF EXISTS `'.$table.'`');$db->executeStatement('CREATE TABLE `'.$table.'` ('.$columns.') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'); }
 $hash=password_hash('LocalTestOnly!234',PASSWORD_BCRYPT,['cost'=>4]);
+$db->executeStatement('ALTER TABLE leeches ADD tgram BIGINT NULL');
+$db->insert('payment_types',['id'=>1,'name'=>'Наличные','status'=>10]);
 foreach ([[3,9,10,'guest-system'],[10,10,10,'qa-partner'],[11,10,10,'qa-other'],[12,10,9,'qa-inactive'],[13,9,10,'qa-customer'],[20,20,10,'qa-admin']] as [$id,$role,$status,$username]) {
  $db->insert('user',['id'=>$id,'username'=>$username,'name'=>'TEST ONLY '.$id,'email'=>$username.'@example.invalid','phone'=>'+70000000000','auth_key'=>str_repeat('x',32),'password_hash'=>$hash,'status'=>$status,'role'=>$role,'price_type'=>$role===9?2:1,'created_at'=>time(),'updated_at'=>time()]);
  if ($role===10) { $db->insert('company',['user_id'=>$id,'name'=>'TEST ORGANIZATION','inn'=>'0000000000','ogrn'=>'0000000000000','price2'=>200,'price3'=>400,'price4'=>300]); }

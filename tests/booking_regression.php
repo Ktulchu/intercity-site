@@ -36,13 +36,13 @@ $db->beginTransaction();
 try {
     $prepared=$booking->prepare($input,$user)['values'];
     verify($prepared['datetime1']===$flight->modify('-9 hours')->getTimestamp() && $prepared['datetime2']===$flight->modify('-3 hours')->getTimestamp(),'server ignores forged, missing or unfinished client time');
-    $created=$booking->save($input,$user,null,null,'',['price1'=>10000,'price2'=>9800]);
+    $created=$booking->save($input,$user,null,null,'',['price1'=>11000,'price2'=>11000]);
     $saved=$repo->owned($created['id'],$user);
-    verify((int)$saved['datetime1']===$prepared['datetime1'] && (int)$saved['price1']===10000,'create persists server time and quote');
-    $reverse=array_replace($input,['city1'=>'1','city2'=>'996','price_type'=>'3']);
-    $booking->save($reverse,$user,null,$created['id'],$repo->version($saved),['price1'=>13000,'price2'=>12700]);
+    verify((int)$saved['datetime1']===$prepared['datetime1'] && (int)$saved['price1']===11000,'create persists server time and quote');
+    $reverse=array_replace($input,['city1'=>'1','city2'=>'996','price_type'=>'3','pasenger'=>'4','passengers'=>array_fill(0,4,['name'=>'TEST','passport'=>'TEST'])]);
+    $booking->save($reverse,$user,null,$created['id'],$repo->version($saved),['price1'=>16000,'price2'=>16000]);
     $saved=$repo->owned($created['id'],$user);
-    verify((int)$saved['datetime1']===$flight->modify('+1 hour')->getTimestamp() && (int)$saved['datetime2']===$flight->modify('+7 hours')->getTimestamp() && (int)$saved['price1']===13000,'edit recalculates reverse direction, vehicle and price');
+    verify((int)$saved['datetime1']===$flight->modify('+1 hour')->getTimestamp() && (int)$saved['datetime2']===$flight->modify('+7 hours')->getTimestamp() && (int)$saved['price1']===16000 && (int)$saved['price_type']===4,'edit recalculates reverse direction, vehicle and price');
     $service=$booking->prepare($input+['services'=>[1=>'3']],$user)['values'];
     verify($service['price1']===$prepared['price1'] && unserialize($service['service'])===['Детское кресло'=>3],'additional services are stored without unconfigured surcharge, as in CRM');
     $db->insert('price',['city'=>2530,'price_type'=>1,'price2'=>12000,'price3'=>14000,'price4'=>17000,'date_start'=>1700000000,'date_end'=>2000000000,'status'=>1]);
@@ -50,20 +50,18 @@ try {
     $manualValues=$booking->prepare($manual,$user)['values'];
     verify($manualValues['datetime1']===$flight->modify('-8 hours')->getTimestamp() && $manualValues['price1']===12000,'manual route retains submitted time and its own tariff');
     foreach ([['out'=>''],['arrival'=>$manual['out']],['out'=>'2000-01-01T00:00'],['city1'=>'999999']] as $invalid) {reject(fn()=>$booking->prepare(array_replace($manual,$invalid),$user),'invalid manual route/time rejected '.json_encode($invalid));}
-    foreach ([2=>[4,10000,9800],3=>[5,13000,12700],4=>[8,16000,15600]] as $type=>[$capacity,$retail,$net]) {
-        foreach ([1,$capacity] as $count) {
-            foreach ([[996,1],[1,996]] as [$from,$to]) {
-                $q=$pricing->quote($from,$to,$type,$count,$flight->getTimestamp(),1,10);
-                verify($q['price1']===$retail && $q['price2']===$net,'vehicle/passenger/direction quote '.$type.'/'.$count.'/'.$from);
-            }
+    foreach ([1=>11000,3=>11000,4=>16000,8=>16000,99=>16000] as $count=>$retail) {
+        foreach ([[996,1],[1,996]] as [$from,$to]) {
+            $q=$pricing->quote($from,$to,$count,$flight->getTimestamp());
+            verify($q['price1']===$retail && $q['price2']===$retail,'CRM passenger class, direction and no commission '.$count.'/'.$from);
         }
     }
     $start=$flight->getTimestamp()+86400;$end=$start+86400;
     $db->insert('price',['city'=>996,'price_type'=>1,'price2'=>15000,'price3'=>18000,'price4'=>21000,'date_start'=>$start,'date_end'=>$end,'status'=>1]);
-    verify($pricing->quote(996,1,2,1,$start,1,10)['price1']===10000 && $pricing->quote(996,1,2,1,$start+60,1,10)['price1']===15000 && $pricing->quote(996,1,2,1,$end,1,10)['price1']===10000,'tariff date uses strict CRM boundaries and newest matching row');
+    verify($pricing->quote(996,1,1,$start)['price1']===11000 && $pricing->quote(996,1,1,$start+60)['price1']===15000 && $pricing->quote(996,1,1,$end)['price1']===11000,'tariff date uses strict CRM boundaries and newest matching row');
     $changed=array_replace($input,['flight_datetime'=>$flight->modify('+1 day +1 minute')->format('Y-m-d\TH:i')]);
     $before=$db->fetchOne('SELECT COUNT(*) FROM leeches');
-    reject(fn()=>$booking->save($changed,$user,null,null,'',['price1'=>10000,'price2'=>9800]),'price changed after review cannot be silently saved');
+    reject(fn()=>$booking->save($changed,$user,null,null,'',['price1'=>11000,'price2'=>11000]),'price changed after review cannot be silently saved');
     verify($db->fetchOne('SELECT COUNT(*) FROM leeches')===$before,'quote mismatch creates no booking');
 } finally {$db->rollBack();}
 echo "Completed $checks booking regressions (all test writes rolled back).\n";

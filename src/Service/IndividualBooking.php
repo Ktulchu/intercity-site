@@ -28,12 +28,13 @@ final class IndividualBooking
     }
     public function prepare(array $data, ?LegacyUser $user): array
     {
-        foreach (['city1','city2','price_type','pasenger'] as $name) {
+        foreach (['city1','city2','pasenger'] as $name) {
             $value = $this->text($data,$name,10);
             if (!ctype_digit($value)) { throw new \DomainException('Проверьте города, автомобиль и число пассажиров.'); }
             $$name = (int) $value;
         }
-        if (!isset(IndividualPricing::VEHICLES[$price_type]) || $pasenger < 1 || $pasenger > IndividualPricing::VEHICLES[$price_type]['seats']) { throw new \DomainException('Выберите автомобиль с достаточным числом мест.'); }
+        $pasenger = IndividualPricing::passengerCount($pasenger);
+        $price_type = IndividualPricing::vehicleType($pasenger);
         $cityIds = array_map('intval', array_column($this->catalog->cities(),'id_city'));
         if (!in_array($city1,$cityIds,true) || !in_array($city2,$cityIds,true) || $city1===$city2) { throw new \DomainException('Выберите разные действующие направления.'); }
         $flightText = $this->text($data,'flight_datetime',20); $flight = IndividualTransferTime::parse($flightText);
@@ -74,7 +75,7 @@ final class IndividualBooking
             if (!is_scalar($quantity) || !ctype_digit((string)$quantity) || (int)$quantity>8) { throw new \DomainException('Проверьте количество услуг.'); }
             if ((int)$quantity>0) { $services[$service['name']] = (int)$quantity; }
         }
-        $quote = $this->pricing->quote($city1,$city2,$price_type,$pasenger,$flight->getTimestamp(),$user?->priceType ?? 2,$user?->legacyRole===10?$user->id:null);
+        $quote = $this->pricing->quote($city1,$city2,$pasenger,$flight->getTimestamp());
         return ['values' => $values + ['city1'=>$city1,'city2'=>$city2,'datetime1'=>$out->getTimestamp(),'datetime2'=>$arrival->getTimestamp(),'datetime3'=>$flight->getTimestamp(),'pasenger'=>$pasenger,'price_type'=>$price_type,'price1'=>$quote['price1'],'price2'=>$quote['price2'],'service'=>$services?serialize($services):null,'note'=>$this->text($data,'note',2000)],'passengers'=>$passengers,'email'=>$email];
     }
     public function save(array $input, ?LegacyUser $user, ?int $orderId = null, ?int $editId = null, string $version = '', ?array $expectedQuote = null): array

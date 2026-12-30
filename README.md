@@ -64,6 +64,21 @@ node --test tests/booking_frontend.cjs
 
 Проверка формы личного кабинета, RCA и отдельные расхождения с CRM: [отчёт](docs/account-booking-validation.md).
 
+Текущий расчёт индивидуальной заявки соответствует Symfony CRM: до 3 пассажиров — тип 2, от 4 — тип 4; последняя активная тарифная строка на дату авиарейса без фильтра категории клиента; `price1 = price2`, без комиссии компании и надбавки за услуги. Исторические заявки сохраняют записанные значения до явного редактирования. [Отчёт о соответствии и сравнительных тестах](docs/crm-booking-parity.md).
+
+Сравнение с **реальными исходниками CRM** и её штатной формой запускается отдельным overlay. Нужны соседний checkout `../intercity44.crm` с установленным vendor и образ `intercity44crm-php:latest`. Другой путь задаётся переменной `CRM_DIRECTORY`. Исходники монтируются только для чтения; CRM получает отдельный runtime и только сеть QA, БД `site_qa`, порт 8084. Общая CRM на 8080 и её БД не используются.
+
+```powershell
+docker compose -f tests/compose.yaml -f tests/compose.crm.yaml up -d --wait
+docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
+docker compose -f tests/compose.yaml exec -T --user www-data php php bin/console cache:clear --env=test
+docker compose -f tests/compose.yaml -f tests/compose.crm.yaml exec -T --user www-data crm_php php bin/console cache:clear --env=prod --no-debug
+docker compose -f tests/compose.yaml exec -T --user www-data php php tests/crm_comparison.php
+python -B tests/crm_http.py
+```
+
+Сравнительный PHP-тест откачивает все записи своей транзакцией. HTTP-тест оставляет только синтетическую заявку в `site_qa`; следующий запуск fixture сбрасывает тестовые данные. Не запускайте fixture/сравнительные тесты одновременно с HTTP-прогоном. Перед повторным HTTP-прогоном очистите test-кеш, чтобы лимит отправок предыдущего прогона не влиял на результат. Для остановки добавленных сервисов: `docker compose -f tests/compose.yaml -f tests/compose.crm.yaml stop crm_nginx crm_php`.
+
 После отдельного разрешения пользователя штатными формами CRM подготовлены локальные тестовые тарифы на ограниченный тестовый срок. Сквозная заявка создана сайтом и принята оператором CRM. Изменения и откат описаны в [журнале тестовых данных](docs/local-crm-test-data.md); production не затрагивался. Для ссылок оператору настроить CRM_BASE_URI. До принятия заявка открывается по ссылке из письма, после принятия появляется в основном списке CRM.
 
 Merge и production deployment в этот этап не входят.

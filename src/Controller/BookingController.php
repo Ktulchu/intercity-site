@@ -73,11 +73,12 @@ final class BookingController extends AbstractController
             try {
                 if ($step===1 && $confirm==='') {
                     $ids=array_map('intval',array_column($this->catalog->cities(),'id_city'));
-                    if (!isset(IndividualPricing::VEHICLES[(int)($data['price_type']??0)]) || !in_array((int)($data['city1']??0),$ids,true) || !in_array((int)($data['city2']??0),$ids,true) || $data['city1']==$data['city2'] || trim((string)($data['adres1']??''))==='' || trim((string)($data['adres2']??''))==='') { throw new \DomainException('Заполните маршрут и выберите индивидуальный автомобиль.'); }
+                    if (!in_array((int)($data['city1']??0),$ids,true) || !in_array((int)($data['city2']??0),$ids,true) || $data['city1']==$data['city2'] || trim((string)($data['adres1']??''))==='' || trim((string)($data['adres2']??''))==='') { throw new \DomainException('Заполните маршрут.'); }
                     $session->set('booking_draft',$data);$session->set('booking_draft_expires',time()+1800);return $this->redirectToRoute('booking_step2');
                 }
                 if ($step===2 && $confirm==='') { $checked=$data;$checked['policy']='1';$this->booking->prepare($checked,$user);$session->set('booking_draft',$data);$session->set('booking_draft_expires',time()+1800);return $this->redirectToRoute('booking_step3'); }
                 $prepared=$this->booking->prepare($data,$user);
+                $data['price_type']=(string)$prepared['values']['price_type'];$data['pasenger']=(string)$prepared['values']['pasenger'];
                 $quote=['price1'=>$prepared['values']['price1'],'price2'=>$prepared['values']['price2']];
                 if ($confirm==='' || $quote!==$preview['quote']) {
                     if ($confirm!=='') { $errors[]='Стоимость изменилась. Проверьте обновлённую сумму и подтвердите заявку.'; }
@@ -97,6 +98,7 @@ final class BookingController extends AbstractController
                 $this->addFlash('success','Заявка №'.$result['id'].' сохранена. Ожидайте подтверждения оператором.');return $this->afterSubmit($result,$r);
             } catch (\DomainException $e) { $errors[]=$e->getMessage(); }
         }
+        $data['price_type']=IndividualPricing::vehicleType((int)($data['pasenger']??1));
         return $this->pages->render('booking/form.html.twig',['data'=>$data,'errors'=>$errors,'cities'=>$this->catalog->cities(),'stops'=>$this->catalog->stops(),'services'=>$this->catalog->services(),'vehicles'=>IndividualPricing::VEHICLES,'nonce'=>$nonce,'version'=>$version,'edit_id'=>$editId,'step'=>$step],$errors?422:200);
     }
     private function afterSubmit(array $result,Request $r): Response { return $this->redirect($this->identity()?'/user/orders':'/guest?order='.$result['order_id']); }
@@ -129,16 +131,15 @@ final class BookingController extends AbstractController
             if ($r->attributes->get('_route')==='partner_quote' && $r->query->has('city')) {
                 $user=$this->identity();$date=$r->query->has('date')?IndividualTransferTime::parse((string)$r->query->get('date')):new \DateTimeImmutable('now',new \DateTimeZone('Europe/Moscow'));
                 if (!$user || !$date) { throw new \DomainException('Проверьте параметры прайса.'); }
-                $row=$this->db->fetchAssociative('SELECT price2,price3,price4 FROM price WHERE city=? AND price_type=? AND status=1 AND date_start<? AND date_end>? ORDER BY id DESC LIMIT 1',[$r->query->getInt('city'),$user->priceType,$date->getTimestamp(),$date->getTimestamp()]);
+                $row=$this->pricing->findPriceForOrderDate($r->query->getInt('city'),$date->getTimestamp());
                 if (!$row) { throw new \DomainException('Прайс-лист на выбранную дату не найден. Обратитесь к оператору.'); }
-                return $this->json(array_map('intval',$row));
+                return $this->json(array_map('intval',array_intersect_key($row,array_flip(['price2','price3','price4']))));
             }
             $date=IndividualTransferTime::parse((string)$r->query->get('date',''));if (!$date) { throw new \DomainException('Укажите дату и время авиарейса.'); }
-            $type=$r->query->getInt('type',2);$user=$this->identity();
             $cityIds=array_map('intval',array_column($this->catalog->cities(),'id_city'));
             if (!in_array($r->query->getInt('city1'),$cityIds,true) || !in_array($r->query->getInt('city2'),$cityIds,true)) { throw new \DomainException('Выберите действующие направления.'); }
-            $result=$this->pricing->quote($r->query->getInt('city1'),$r->query->getInt('city2'),$type,$r->query->getInt('passenger',1),$date->getTimestamp(),$user?->priceType??2,$user?->legacyRole===10?$user->id:null);
-            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2']]);
+            $result=$this->pricing->quote($r->query->getInt('city1'),$r->query->getInt('city2'),$r->query->getInt('passenger',1),$date->getTimestamp());
+            return $this->json(['price'=>$result['price1'],'price1'=>$result['price1'],'price2'=>$result['price2'],'price_type'=>IndividualPricing::vehicleType($r->query->getInt('passenger',1))]);
         } catch (\DomainException $e) { return $this->json(['error'=>$e->getMessage()],422); }
     }
     #[Route('/guest/setcartime', name: 'guest_time', methods: ['GET'])]

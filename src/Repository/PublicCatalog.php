@@ -97,8 +97,12 @@ final class PublicCatalog
     public function cities(): array { return $this->db->fetchAllAssociative('SELECT id_city,city_name_ru FROM cities WHERE status=1 ORDER BY city_order,city_name_ru'); }
     public function stops(): array { return $this->db->fetchAllAssociative('SELECT id_bus,id_city,name FROM basstop WHERE status=1 ORDER BY name'); }
     public function services(): array { return $this->db->fetchAllAssociative('SELECT id,name FROM service WHERE status=1 ORDER BY id'); }
-    public function prices(int $type = 2): array
+    public function prices(): array
     {
-        return $this->db->fetchAllAssociative('SELECT p.city,p.price2,p.price3,p.price4,p.date_start,p.date_end,c.city_name_ru FROM price p JOIN cities c ON c.id_city=p.city WHERE p.status=1 AND p.price_type=? AND p.date_end>=? ORDER BY c.city_order,p.date_start', [$type, time()]);
+        $pricing=new \App\Service\IndividualPricing($this->db);$rows=[];$now=time();
+        foreach ($this->cities() as $city) {
+            if ($price=$pricing->findPriceForOrderDate((int)$city['id_city'],$now)) { $rows[]=$price+['city_name_ru'=>$city['city_name_ru']]; }
+        }
+        return $rows;
     }
 }
