@@ -114,10 +114,19 @@ with sync_playwright() as p:
     mobile_page.wait_for_selector('.account-dashboard')
     check(True, 'Successful mobile sign-in')
     guest = browser.new_context()
-    for path in ['/individual-transfer', '/login', '/signup', '/pravila']:
+    for path in ['/individual-transfer', '/login', '/signup', '/pravila', '/blog']:
         response = guest.request.get(BASE+path)
         body = response.text()
-        check(response.status == 200 and 'home.css' not in body and 'home.js' not in body and 'home-footer' not in body, 'Other page unchanged '+path)
+        check(response.status == 200 and 'home.css' not in body and 'home.js' not in body and 'home-footer' in body, 'Shared footer without home assets '+path)
+        check('ИП Будеева О.В.' in body and 'ИНН 442500019095' in body, 'Public footer details '+path)
+    guest_page = guest.new_page()
+    for width in [1440, 390, 320]:
+        guest_page.set_viewport_size({'width':width,'height':844})
+        for path in ['/pravila', '/blog', '/login']:
+            guest_page.goto(BASE+path)
+            details = guest_page.locator('.home-footer-brand p')
+            check(details.is_visible() and 'ИНН 442500019095' in details.inner_text(), f'Public footer visible {width}px {path}')
+            check(guest_page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Public footer no overflow {width}px {path}')
     check(not errors, 'No JavaScript errors')
     nojs = browser.new_context(java_script_enabled=False)
     fallback = nojs.new_page()
