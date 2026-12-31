@@ -1,0 +1,13 @@
+{% autoescape false %}
+User-agent: *
+Allow: /blog
+Disallow: /account
+Disallow: /profile
+Disallow: /login
+Disallow: /signup
+Disallow: /reset-password
+Disallow: /user/
+Disallow: /api/
+
+Sitemap: {{ canonical_root }}/sitemap.xml
+{% endautoescape %}

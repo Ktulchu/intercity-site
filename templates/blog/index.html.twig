@@ -1,0 +1,18 @@
+{% extends 'blog/layout.html.twig' %}
+{% block blog_content %}
+<div class="row blog-grid">
+{% for article in articles %}
+<div class="col-xs-12 col-sm-6 col-md-4 blog-column">
+<article class="blog-card">
+<a href="{{ article.url }}" class="blog-card-image"><img src="{{ article.image_url }}" alt="{{ article.name }}" loading="lazy" width="600" height="375"></a>
+<div class="blog-card-body">
+<h2><a href="{{ article.url }}">{{ article.name }}</a></h2>
+<div class="blog-summary">{{ article.summary_html|raw }}</div>
+<a class="btn btn-warning blog-more" href="{{ article.url }}" aria-label="Подробнее: {{ article.name }}">Подробнее</a>
+</div>
+</article>
+</div>
+{% else %}<div class="col-xs-12"><p class="blog-heading">Опубликованных статей пока нет.</p></div>{% endfor %}
+</div>
+{% if html %}<div class="blog-reading">{{ html|raw }}</div>{% endif %}
+{% endblock %}
