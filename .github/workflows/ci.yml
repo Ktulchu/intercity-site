@@ -11,7 +11,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: ctype, iconv, intl, pdo_mysql, gd, mbstring, sodium, zip
+          extensions: ctype, iconv, intl, pdo_mysql, pdo_sqlite, gd, mbstring, sodium, zip
           coverage: none
       - run: composer validate --no-check-publish
       - run: composer install --no-interaction --prefer-dist
@@ -20,6 +20,7 @@ jobs:
       - run: php bin/console lint:twig templates
       - run: php bin/console debug:router
       - run: php tests/mail_delivery.php
+      - run: php tests/pricing_geography.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
