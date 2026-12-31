@@ -49,6 +49,7 @@ jobs:
       - run: docker compose -f tests/compose.yaml up -d --wait
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/acceptance.php
+      - run: docker compose -f tests/compose.yaml exec -T php php tests/blog_regression.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/booking_regression.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/mail_delivery.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php

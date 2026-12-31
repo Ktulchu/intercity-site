@@ -1,0 +1,8 @@
+{% extends 'blog/layout.html.twig' %}
+{% block blog_content %}
+<article class="blog-reading">
+<img class="blog-article-image" src="{{ content.image_url }}" alt="{{ content.name }}">
+<div class="blog-text">{{ html|raw }}</div>
+<a class="btn btn-warning" href="{{ path('blog_index') }}">← Вернуться к списку статей</a>
+</article>
+{% endblock %}

@@ -44,25 +44,41 @@ final class ContentController extends AbstractController
     #[Route('/sitemap.xml', name: 'sitemap_xml', methods: ['GET'])]
     #[Route('/saitmap.xml', name: 'sitemap_typo', methods: ['GET'])]
     #[Route('/site/xml', name: 'sitemap_legacy', methods: ['GET'])]
-    public function xml(Request $request): Response
+    public function xml(Request $request, \App\Repository\BlogCatalog $blog): Response
     {
-        $root=rtrim($this->getParameter('site_uri'),'/');
+        $root=\App\Repository\BlogCatalog::ORIGIN;
         $body='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'.htmlspecialchars($root,ENT_XML1).'</loc></url>';
-        foreach ($this->catalog->allPages() as $row) { $body.='<url><loc>'.htmlspecialchars($root.$row['url'],ENT_XML1).'</loc></url>'; }
+        foreach ($this->catalog->allPages() as $row) {
+            if ($row['url']==='/' || preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) { continue; }
+            $body.='<url><loc>'.htmlspecialchars($root.$row['url'],ENT_XML1).'</loc></url>';
+        }
+        $body.=$this->renderView('blog/sitemap.xml.twig',['pages'=>$blog->pages(),'origin'=>\App\Repository\BlogCatalog::ORIGIN]);
         return new Response($body.'</urlset>',200,['Content-Type'=>'application/xml; charset=UTF-8']);
     }
     #[Route('/category/view', name: 'category_legacy', methods: ['GET'])]
-    public function legacy(Request $request): Response
+    public function legacy(Request $request, \App\Repository\BlogCatalog $blog): Response
     {
         $row=$this->catalog->byId($request->query->getInt('id'));
         if (!$row || !$row['url']) { throw $this->createNotFoundException(); }
+        if (preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) {
+            $publication=$blog->find(rawurldecode($row['url']));
+            if (!$publication) { throw $this->createNotFoundException(); }
+            return $this->redirect(\App\Repository\BlogCatalog::ORIGIN.$publication['url'],301);
+        }
         return $this->redirect($row['url'],301);
     }
     #[Route('/{path}', name: 'content_page', requirements: ['path'=>'.+'], methods: ['GET'], priority: -100)]
-    public function page(string $path, Request $request): Response
+    public function page(string $path, Request $request, \App\Repository\BlogCatalog $blog): Response
     {
         $row=$this->catalog->page('/'.$path);
         if (!$row) { throw $this->createNotFoundException('Страница не найдена.'); }
+        // MySQL's legacy collation is case-insensitive. Never serve a second blog
+        // template through the generic CMS fallback (e.g. /BLOG/...).
+        if (preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) {
+            $publication=$blog->find(rawurldecode($row['url']));
+            if (!$publication) { throw $this->createNotFoundException(); }
+            return $this->redirect(\App\Repository\BlogCatalog::ORIGIN.$publication['url'],301);
+        }
         $page=max(1,$request->query->getInt('page',1)); $parents=[]; $parent=(int)$row['parent_id']; $seen=[];
         while ($parent && !isset($seen[$parent])) { $seen[$parent]=true; $p=$this->catalog->byId($parent); if (!$p) { break; } array_unshift($parents,$p); $parent=(int)$p['parent_id']; }
         return $this->pages->render('content/page.html.twig',['content'=>$row,'html'=>$this->catalog->html($row['description']??''),'children'=>$this->catalog->children((int)$row['id'],$page),'parents'=>$parents,'page_number'=>$page,'prices'=>$path==='ceny'?$this->catalog->prices():[]]);

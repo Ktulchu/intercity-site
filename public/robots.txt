@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /blog
+Disallow: /account
+Disallow: /profile
+Disallow: /login
+Disallow: /signup
+Disallow: /reset-password
+Disallow: /user/
+Disallow: /api/
+
+Sitemap: https://intercity44.ru/sitemap.xml

@@ -1,0 +1,52 @@
+[
+  {
+    "path": "/blog",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/komfort-i-udobstvo-transfera-kostroma---vnukovo",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/kostroma-kurskij-vokzal",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/transfer-kostroma-–-leningradskij-vokzal",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/transfer-kostroma-–-sheremetevo:-prostoj-sposob-popast-v-aeroport",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/transfer-kostroma-–-yaroslavskij-vokzal",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/udobnyj-transfer-kostroma-–-domodedovo",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/blog/zakazat-taksi-kostroma-–-moskva",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/robots.txt",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  },
+  {
+    "path": "/sitemap.xml",
+    "status": null,
+    "error": "<urlopen error _ssl.c:993: The handshake operation timed out>"
+  }
+]

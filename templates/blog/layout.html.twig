@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ content.title ?: content.name }}{% endblock %}
+{% block head %}
+<meta name="description" content="{{ content.meta_description }}">
+<meta name="keywords" content="{{ content.meta_keywords }}">
+<link rel="canonical" href="{{ blog_origin }}{{ content.url }}">
+<meta property="og:type" content="{{ content.url == '/blog' ? 'website' : 'article' }}">
+<meta property="og:title" content="{{ content.h1 }}">
+<meta property="og:description" content="{{ content.meta_description }}">
+<meta property="og:url" content="{{ blog_origin }}{{ content.url }}">
+{% if content.url != '/blog' %}<meta property="og:image" content="{{ blog_origin }}{{ content.image_url }}">{% endif %}
+<link rel="stylesheet" href="/css/blog.css?v=1">
+{% endblock %}
+{% block body_class %}blog-layout{% endblock %}
+{% block body %}
+<div class="container blog-container">
+<div class="blog-heading">
+<ol class="breadcrumb"><li><a href="/">Главная</a></li>{% if content.url != '/blog' %}<li><a href="{{ path('blog_index') }}">Блог</a></li>{% endif %}<li class="active" aria-current="page">{{ content.name }}</li></ol>
+<h1>{{ content.h1 }}</h1>
+</div>
+{% block blog_content %}{% endblock %}
+</div>
+{% endblock %}
