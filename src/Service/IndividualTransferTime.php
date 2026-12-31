@@ -3,9 +3,10 @@ namespace App\Service;
 
 final class IndividualTransferTime
 {
+    public const AUTOMATIC_CITIES = [1, 990, 996, 997, 2530];
     public static function isAutomatic(int $from, int $to): bool
     {
-        return $from !== $to && in_array($from, [1, 996], true) && in_array($to, [1, 996], true);
+        return $from !== $to && ($from === 1 || $to === 1) && in_array($from, self::AUTOMATIC_CITIES, true) && in_array($to, self::AUTOMATIC_CITIES, true);
     }
     public static function parse(string $value): ?\DateTimeImmutable
     {

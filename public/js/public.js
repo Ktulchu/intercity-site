@@ -41,7 +41,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (summary) summary.textContent='Пассажиров: '+number;
     form.querySelectorAll('[data-passenger]').forEach(row=>{ const active=Number(row.dataset.passenger)<Number(count?.value||1);row.hidden=!active;row.querySelectorAll('input').forEach(input=>input.disabled=!active); });
   };
-  const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return ['1','996'].includes(a)&&['1','996'].includes(b)&&a!==b;};
+  const automaticCities=JSON.parse(form.dataset.automaticCities||'[1,996]').map(String);
+  const automaticTime=()=>{const a=get('city1')?.value,b=get('city2')?.value;return (a==='1'||b==='1')&&automaticCities.includes(a)&&automaticCities.includes(b)&&a!==b;};
   const syncTimeFields=()=>{
     const row=document.getElementById('booking-transfer-times');
     if(row) {
@@ -133,8 +134,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
     const common={city1:get('city1').value,city2:get('city2').value};
     const date=get('flight_datetime').value;
-    // Both requests use the same snapshot and run independently. Abort alone is
-    // insufficient: a response may already be decoding when the form changes.
+    // Price follows a successful time response for the same route snapshot.
+    // Revision checks also reject responses already decoding during an edit.
     const request=async(url,params,controller,success,failure)=>{
       try {
         const response=await fetch(url+'?'+new URLSearchParams(params),{signal:controller.signal,credentials:'same-origin',cache:'no-store'});
@@ -148,21 +149,24 @@ document.addEventListener('DOMContentLoaded', () => {
           throw error;
         }
         success(result);
+        return true;
       } catch(error) {
         if(current===revision && error.name!=='AbortError') {
           const issue=dateIssue();if(issue) rejectDate(issue,true);else failure(error);
         }
+        return false;
       }
     };
     if(automaticTime()) {
       timeAbort=new AbortController();
-      request('/guest/setcartime',{...common,dateair:date},timeAbort,result=>{
-        if(calendarTime(result.out)===null || !result.arrival) throw new Error('Не удалось рассчитать время.');
+      const timeReady=await request('/guest/setcartime',{...common,dateair:date},timeAbort,result=>{
+        if(calendarTime(result.out)===null || calendarTime(result.arrival)===null || calendarTime(result.arrival)<=calendarTime(result.out)) throw new Error('Не удалось рассчитать время.');
         calculatedDeparture={key:timeKey(),value:result.out};
         const issue=dateIssue();if(issue) {rejectDate(issue,true);return;}
         get('out').value=result.out;get('arrival').value=result.arrival;
         timeMessage.textContent='';dateNotified=false;clearDateState();
-      },()=>{timeMessage.textContent='Не удалось рассчитать время. Оно будет рассчитано сервером при проверке заявки.';});
+      },()=>{setQuoteState('error');quoteMessage.textContent='Стоимость уточняется';timeMessage.textContent='Не удалось рассчитать время. Повторите расчёт.';});
+      if(!timeReady || current!==revision) return;
     }
     if(!automaticTime() && calendarTime(get('out')?.value)===null) {quoteMessage.textContent='Стоимость уточняется';return;}
     quoteAbort=new AbortController();

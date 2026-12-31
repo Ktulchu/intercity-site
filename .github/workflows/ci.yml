@@ -21,6 +21,7 @@ jobs:
       - run: php bin/console debug:router
       - run: php tests/mail_delivery.php
       - run: php tests/pricing_geography.php
+      - run: php tests/transfer_time_geography.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

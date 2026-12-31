@@ -105,6 +105,9 @@ try {
                     $same($created['saved'],true,'actual CRM create: '.json_encode($created['errors']));
                     $crmSaved=$repo->findOrder($created['id']);
                     $same([(int)$crmSaved['price1'],(int)$crmSaved['price2']],$amounts,'CRM persisted result');
+                    $expectedTimes=(new App\Service\IndividualTransferTime())->calculate($from,$to,$flightText);
+                    $expectedTimestamps=[App\Service\IndividualTransferTime::parse($expectedTimes['out'])->getTimestamp(),App\Service\IndividualTransferTime::parse($expectedTimes['arrival'])->getTimestamp()];
+                    $same([(int)$crmSaved['datetime1'],(int)$crmSaved['datetime2']],$expectedTimestamps,'CRM saved time matches website server policy');
                     // Website rejects past bookings. Historical exported tariffs exercise
                     // its quote only; future synthetic tariffs also exercise the real save().
                     if (!$export) {
@@ -114,6 +117,7 @@ try {
                             'passengers'=>array_fill(0,$passengers,['name'=>'TEST','passport'=>'TEST'])],$user);
                         $siteRow=$repo->findOrder($siteSaved['id']);
                         $same([(int)$siteRow['price1'],(int)$siteRow['price2']],$amounts,'website persisted result');
+                        $same([(int)$siteRow['datetime1'],(int)$siteRow['datetime2']],$expectedTimestamps,'website saved automatic times despite manual client input');
                     }
                     echo "$from->$to passengers=$passengers airport=$airport legacy={$amounts[0]}/{$amounts[1]} site={$actual['price1']}/{$actual['price2']} crm={$other['price1']}/{$other['price2']}\n";
                 }

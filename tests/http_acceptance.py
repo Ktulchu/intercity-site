@@ -12,7 +12,7 @@ import urllib.request
 
 BASE = os.environ.get('HTTP_TEST_BASE', 'http://127.0.0.1:8083')
 MAIL = os.environ.get('HTTP_TEST_MAIL', 'http://127.0.0.1:8027')
-assert BASE in ['http://127.0.0.1:8083', 'http://127.0.0.1:8085']
+assert BASE in ['http://127.0.0.1:8083', 'http://127.0.0.1:8085', 'http://127.0.0.1:18085']
 assert MAIL in ['http://127.0.0.1:8027', 'http://127.0.0.1:8028']
 checks = 0
 
@@ -115,7 +115,10 @@ for from_city, to_city, anchor, out, arrival in [
     status, result, _, headers = partner.request('/guest/setcartime?' + urllib.parse.urlencode({'city1':from_city,'city2':to_city,'dateair':anchor}))
     check(status == 200 and json.loads(result) == {'out':out,'from':arrival,'arrival':arrival}, 'time API direction and date rollover ' + str(from_city))
     check('no-store' in headers.get('Cache-Control', ''), 'time API is never cached')
-for query in [{'city1':1,'city2':1,'dateair':flight}, {'city1':2530,'city2':1,'dateair':flight}, {'city1':996,'city2':1,'dateair':'invalid'}]:
+for case in json.load(open(os.path.join(os.path.dirname(__file__), 'fixtures', 'individual_transfer_times.json'), encoding='utf-8')):
+    status, result, _, _ = partner.request('/guest/setcartime?' + urllib.parse.urlencode({'city1':case['city1'],'city2':case['city2'],'dateair':case['flight']}))
+    check(status == 200 and json.loads(result)['out'] == case['out'] and json.loads(result)['arrival'] == case['arrival'], 'four-city time HTTP fixture ' + str(case))
+for query in [{'city1':1,'city2':1,'dateair':flight}, {'city1':991,'city2':1,'dateair':flight}, {'city1':996,'city2':1,'dateair':'invalid'}]:
     check(partner.request('/guest/setcartime?' + urllib.parse.urlencode(query))[0] == 422, 'time API rejects invalid/manual input ' + str(query))
 for client, retail_car in [(partner,11000),(customer,11000),(guest,11000)]:
     for vehicle, passengers, price in [(2,1,retail_car),(3,3,retail_car),(2,4,16000),(3,5,16000),(4,8,16000),(2,99,16000)]:
@@ -127,7 +130,7 @@ for query in [{'city1':999999,'city2':1,'type':2,'passenger':1,'date':flight}, {
     check(partner.request('/guest/setprice?' + urllib.parse.urlencode(query))[0] == 422, 'quote API rejects invalid city/route')
 _, body, _, _ = partner.request('/transfer/individual')
 check(re.search(r'id="booking-transfer-times"\s+hidden style="display:none"', body) is not None, 'automatic time row hidden in server HTML before JavaScript')
-check('/js/public.js?v=account-only-20261230' in body, 'versioned script bypasses previous service worker cache')
+check('/js/public.js?v=transfer-time-20261231' in body, 'versioned script bypasses previous service worker cache')
 check('id="booking-date-modal"' in body and 'aria-labelledby="booking-date-title"' in body and 'Некорректная дата поездки' in body and 'data-dismiss="modal">Понятно</button>' in body, 'booking date notification reuses the local Bootstrap dialog')
 check(re.search(r'<input type="hidden" id="booking-vehicle-label"', body) is not None, 'vehicle binding remains hidden')
 check('booking-vehicle-help' not in body and 'id="booking-vehicle-name"' in body and 'id="booking-passenger-summary"' in body and 'Стоимость уточняется' in body, 'combined quote card replaces disabled vehicle field')
@@ -138,11 +141,11 @@ for city1, city2, air, departure in [(996, 1, '2027-01-01T02:00', '2026-12-31T17
     check(status == 200 and json.loads(body)['departure'] == departure, 'quote API computes departure across midnight and ignores forged automatic time')
 # Availability has its own machine code; manual routes require departure input.
 for extra, code in [({}, 'invalid_parameters'), ({'out':'2027-01-03T22:00'}, 'tariff_not_found')]:
-    status, body, _, _ = partner.request('/guest/setprice?' + urllib.parse.urlencode({'city1':2530,'city2':1,'date':'2027-01-04T02:00',**extra}))
+    status, body, _, _ = partner.request('/guest/setprice?' + urllib.parse.urlencode({'city1':991,'city2':1,'date':'2027-01-04T02:00',**extra}))
     check(status == 422 and json.loads(body)['code'] == code, 'explicit tariff absence versus invalid parameters')
 status, body, _, _ = partner.request('/transfer/individual')
 check('id="booking-tariff-modal"' in body and 'href="tel:+79109560033"' in body and 'На выбранную дату нет рейсов' in body and 'id="booking-submit"' in body, 'tariff dialog, dispatch telephone and submit control')
-check('no-cache' in guest.request('/js/public.js?v=account-only-20261230')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
+check('no-cache' in guest.request('/js/public.js?v=transfer-time-20261231')[3].get('Cache-Control',''), 'browser revalidates booking JavaScript')
 services_tag = re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', body)[0]
 check(' open' not in services_tag and 'class="account-accordion"' in services_tag, 'services accordion is collapsed by default and shares passenger styles')
 _, empty_edit, _, _ = partner.request('/transfer/update?id=104')
@@ -155,7 +158,7 @@ status, services_edit, _, _ = partner.request('/transfer/update?id=' + str(partn
 check(status == 200 and ' open' in re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', services_edit)[0] and hidden(services_edit, 'booking[services][1]') == '1', 'editing with saved services opens accordion and retains quantity')
 status, invalid_services, _, _ = partner.request('/transfer/update?id=' + str(partner_booking_id), payload | {'_token':hidden(services_edit,'_token'),'_submission':hidden(services_edit,'_submission'),'_version':hidden(services_edit,'_version'),'booking[services][1]':''})
 check(status == 422 and ' open' in re.search(r'<details\b[^>]*id="account-services-details"[^>]*>', invalid_services)[0] and 'Проверьте количество услуг.' in invalid_services, 'server validation opens services accordion even for an empty quantity')
-_, body, _, _ = partner.request('/transfer/individual?city=2530')
+_, body, _, _ = partner.request('/transfer/individual?city=991')
 check(re.search(r'id="booking-transfer-times"\s*>', body) is not None, 'manual route visible in server HTML')
 for path in ['/guest/create?type=2','/steps/create','/steps/step1','/steps/step2','/steps/step3','/transfer/create','/transfer/individual']:
     status, page, url, headers = guest.request(path)
