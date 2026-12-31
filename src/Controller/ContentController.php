@@ -41,18 +41,25 @@ final class ContentController extends AbstractController
     }
     #[Route('/sitemap', name: 'sitemap', methods: ['GET'])]
     public function sitemap(): Response { return $this->pages->render('content/sitemap.html.twig',['urls'=>$this->catalog->allPages()]); }
+    #[Route('/robots.txt', name: 'robots_txt', methods: ['GET','HEAD'])]
+    public function robots(): Response
+    {
+        return new Response($this->renderView('content/robots.txt.twig', [
+            'canonical_root'=>rtrim($this->getParameter('site_uri'),'/'),
+        ]),200,['Content-Type'=>'text/plain; charset=UTF-8']);
+    }
     #[Route('/sitemap.xml', name: 'sitemap_xml', methods: ['GET'])]
     #[Route('/saitmap.xml', name: 'sitemap_typo', methods: ['GET'])]
     #[Route('/site/xml', name: 'sitemap_legacy', methods: ['GET'])]
     public function xml(Request $request, \App\Repository\BlogCatalog $blog): Response
     {
-        $root=\App\Repository\BlogCatalog::ORIGIN;
+        $root=rtrim($this->getParameter('site_uri'),'/');
         $body='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'.htmlspecialchars($root,ENT_XML1).'</loc></url>';
         foreach ($this->catalog->allPages() as $row) {
             if ($row['url']==='/' || preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) { continue; }
             $body.='<url><loc>'.htmlspecialchars($root.$row['url'],ENT_XML1).'</loc></url>';
         }
-        $body.=$this->renderView('blog/sitemap.xml.twig',['pages'=>$blog->pages(),'origin'=>\App\Repository\BlogCatalog::ORIGIN]);
+        $body.=$this->renderView('blog/sitemap.xml.twig',['pages'=>$blog->pages(),'canonical_root'=>$root]);
         return new Response($body.'</urlset>',200,['Content-Type'=>'application/xml; charset=UTF-8']);
     }
     #[Route('/category/view', name: 'category_legacy', methods: ['GET'])]
@@ -63,7 +70,7 @@ final class ContentController extends AbstractController
         if (preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) {
             $publication=$blog->find(rawurldecode($row['url']));
             if (!$publication) { throw $this->createNotFoundException(); }
-            return $this->redirect(\App\Repository\BlogCatalog::ORIGIN.$publication['url'],301);
+            return $this->redirect($publication['url'],301);
         }
         return $this->redirect($row['url'],301);
     }
@@ -77,7 +84,7 @@ final class ContentController extends AbstractController
         if (preg_match('~^/blog(?:/|$)~',rawurldecode($row['url']))) {
             $publication=$blog->find(rawurldecode($row['url']));
             if (!$publication) { throw $this->createNotFoundException(); }
-            return $this->redirect(\App\Repository\BlogCatalog::ORIGIN.$publication['url'],301);
+            return $this->redirect($publication['url'],301);
         }
         $page=max(1,$request->query->getInt('page',1)); $parents=[]; $parent=(int)$row['parent_id']; $seen=[];
         while ($parent && !isset($seen[$parent])) { $seen[$parent]=true; $p=$this->catalog->byId($parent); if (!$p) { break; } array_unshift($parents,$p); $parent=(int)$p['parent_id']; }

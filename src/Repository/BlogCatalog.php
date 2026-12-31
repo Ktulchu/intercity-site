@@ -8,8 +8,6 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 /** Reads the existing CMS only. Stored aliases are never regenerated. */
 final class BlogCatalog
 {
-    public const ORIGIN = 'https://intercity44.ru';
-
     public function __construct(private readonly Connection $db, private readonly PublicCatalog $public) {}
 
     public function pages(): array

@@ -38,9 +38,9 @@
 
 Существующие slug не генерируются заново. Путь декодируется ровно один раз; выходные ссылки кодируются по сегментам. Проверены верхний/нижний регистр percent encoding, кириллица, тире, двоеточие и HEAD. Title, description и H1 сохранены из существующего источника, включая пустую description списка. Краевые пробелы title браузер стандартно убирает в DOM, исходный Twig их сохраняет.
 
-Canonical каждой страницы абсолютный с `https://intercity44.ru`, независимо от локального Host/DEFAULT_URI, без query string. Дополнительный alias одной записи, `/category/view?id=...`, `/BLOG` и устаревшая пагинация с `?page=` направляются одним 301 сразу на production canonical. Общий CMS fallback не может отдать вторую версию блога из-за регистронезависимой collation MySQL. Несуществующие и неопубликованные записи возвращают 404; снятие с публикации корня скрывает статьи. Известные tracking query не меняют canonical.
+Canonical каждой страницы абсолютный, без query string. Единый базовый URL задаётся существующей переменной окружения `DEFAULT_URI`, параметром Symfony `site_uri` и Twig-переменной `canonical_root`. В production задать `DEFAULT_URI=https://intercity44.ru`, локально — `http://localhost:8082`; завершающий `/` нормализуется. HTTP Host и X-Forwarded-Host для SEO-адресов не используются. Константа BlogCatalog::ORIGIN удалена. Дополнительный alias одной записи, `/category/view?id=...`, `/BLOG` и устаревшая пагинация с `?page=` направляются одним 301 на корневой относительный адрес (`/blog` или `/blog/...`) в текущем сайте. Ссылки и изображения, включая og:image, также относительны корню; og:url использует тот же настроенный URL, что canonical. Общий CMS fallback не может отдать вторую версию блога из-за регистронезависимой collation MySQL. Несуществующие и неопубликованные записи возвращают 404; снятие с публикации корня скрывает статьи. Известные tracking query не меняют canonical.
 
-Sitemap содержит production URL списка и всех опубликованных статей ровно по одному на запись, с тем же кодированием, что canonical. Неопубликованные записи и дополнительные aliases в блоговую часть sitemap не попадают. Добавлен robots.txt со ссылкой на production sitemap и доступом к блогу. XML sitemap остаётся доступен и по прежним служебным aliases; это один и тот же документ.
+Sitemap содержит URL списка и всех опубликованных статей ровно по одному на запись, с тем же базовым URL из DEFAULT_URI и кодированием, что canonical. Неопубликованные записи и дополнительные aliases в блоговую часть sitemap не попадают. `/robots.txt` формируется Symfony через Twig с `Content-Type: text/plain` и ссылкой `DEFAULT_URI/sitemap.xml`; статический public/robots.txt удалён. Правила индексации сохранены. XML sitemap остаётся доступен и по прежним служебным aliases; это один и тот же документ. Таблица URL выше фиксирует существующие production-адреса; их SEF-пути одинаковы при любом настроенном домене.
 
 Для новых записей подготовлен `BlogCatalog::newSlug()` и команда `php bin/console app:blog:slug CATEGORY_ID "Заголовок"`: Unicode-slug с уникальным ID, ограничением длины и проверкой конфликтов с существующими aliases. Команда только предлагает адрес, ничего не записывает. Это вспомогательный шаг для существующего процесса публикации: сохранить предложенный slug один раз при создании alias новой записи; при редактировании заголовка оставлять seourl и alias.url прежними. Изменять уже существующую запись через команду нельзя. Внешний старый редактор остаётся прежним; он технически позволяет вручную менять seourl, поэтому неизменность опубликованных URL должна сохраняться и в редакционном процессе.
 
@@ -59,7 +59,8 @@ Sitemap содержит production URL списка и всех опублик�
 | Разная длина заголовков и анонсов | Проверена на семи оригинальных публикациях |
 | Мобильное меню с JavaScript | Переключатель раскрывает пункт «Блог» |
 | Шапка и футер | Разметка не менялась, кроме добавления пункта меню; логотипы и rainbow-анимация проверены, скриншоты просмотрены |
-| Браузерные SEO/визуальные проверки | 201 успешная проверка: [blog-checks.json](blog-checks.json) |
+| Браузерные SEO/визуальные проверки | 202 успешные проверки на localhost: [blog-checks.json](blog-checks.json), включая переход по 301 без ухода на другой домен |
+| Конфигурация базового URL | Два прогона Symfony/MySQL: `http://localhost:8083` и `https://preview.intercity.example/`; canonical, og:url, sitemap и robots используют только конфигурацию, несмотря на посторонние Host/X-Forwarded-Host. 301, ссылки и изображения относительны корню; завершающий slash не удваивается |
 | Существующий acceptance.php | 34 проверки |
 | Существующий booking_regression.php | 54 проверки |
 | Существующий http_acceptance.py | 177 проверок на восстановленных штатных fixtures site_qa |
@@ -81,10 +82,12 @@ Sitemap содержит production URL списка и всех опублик�
 - `.github/workflows/ci.yml` — регрессионный тест блога в CI.
 - `src/Repository/BlogCatalog.php` — чтение прежнего CMS, canonical aliases, безопасный полный HTML, предложение нового slug.
 - `src/Controller/BlogController.php`, `src/Command/BlogSlugCommand.php`.
-- `src/Controller/ContentController.php` — sitemap и защита от обхода canonical через старые маршруты.
+- `src/Controller/ContentController.php` — sitemap, динамический robots.txt и защита от обхода canonical через старые маршруты.
+- `src/Http/PageResponder.php` — использует существующий единый параметр site_uri для canonical_root.
+- `.env.local.example` — пояснение настройки DEFAULT_URI в production.
 - `templates/base.html.twig` — fallback-ссылка «Блог».
 - `templates/blog/{layout,index,article}.html.twig`, `templates/blog/sitemap.xml.twig`.
-- `public/css/blog.css`, `public/robots.txt`.
+- `public/css/blog.css`, `templates/content/robots.txt.twig` (вместо статического `public/robots.txt`).
 - `tests/blog_regression.php`, `tests/blog_browser.py`.
 - `tools/blog-inspect.php`, `tools/blog-public-audit.py` — read-only аудит и воспроизведение сверки.
 - `docs/blog-seo.md`, `docs/blog-checks.json`, `docs/blog-production-audit.json`, `docs/blog-url-map.csv`.
@@ -97,6 +100,7 @@ docker compose exec -T site_php php tools/blog-inspect.php | Set-Content -Encodi
 python -B tests/blog_browser.py
 python -B tools/blog-public-audit.py
 docker compose -f tests/compose.yaml exec -T --user www-data php php tests/blog_regression.php
+docker compose -f tests/compose.yaml exec -T --user www-data -e DEFAULT_URI=https://preview.intercity.example/ php php tests/blog_regression.php
 ```
 
-Первые две команды используют только публичное содержимое локальной CMS на 8082. Последняя требует уже заполненного изолированного site_qa; тест не создаёт/изменяет схему и откатывает свои записи.
+Первые две команды используют только публичное содержимое локальной CMS на 8082. Для браузерной сверки другого настроенного базового URL передать ожидаемый `DEFAULT_URI` в окружении запуска Python; `BLOG_SCREENSHOTS=0` сохраняет прежние скриншоты. Два последних прогона требуют уже заполненного изолированного site_qa; тест не создаёт/изменяет схему и откатывает свои записи. Альтернативный домен проверяется полными запросами Symfony в изолированном процессе с переопределённым DEFAULT_URI; внешние DNS, сертификат и deployment для него не нужны. Рабочая локальная конфигурация не изменяется.

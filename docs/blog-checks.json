@@ -1,5 +1,6 @@
 {
   "javascript": false,
+  "configured_base_url": "http://localhost:8082",
   "checks": [
     "HTTP 200 /blog/zakazat-taksi-kostroma-%E2%80%93-moskva",
     "Title 23",
@@ -95,7 +96,7 @@
     "HTTP 404 /blog/missing-publication",
     "HTTP 404 /blog/%2525missing",
     "HTTP 404 /blog/TRANSFER-KOSTROMA",
-    "pagination duplicate direct 301",
+    "pagination duplicate root relative 301",
     "sitemap HTTP 200",
     "sitemap unique 23",
     "sitemap unique 22",
@@ -105,9 +106,10 @@
     "sitemap unique 16",
     "sitemap unique 15",
     "sitemap unique 3",
-    "robots sitemap production",
+    "robots configured sitemap",
     "case variant cannot use generic CMS template",
-    "legacy category direct canonical 301",
+    "legacy category root relative 301",
+    "301 stays on localhost and reaches the blog",
     "all cards 320",
     "columns 320",
     "no overflow list 320",

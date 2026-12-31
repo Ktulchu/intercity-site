@@ -3,12 +3,12 @@
 {% block head %}
 <meta name="description" content="{{ content.meta_description }}">
 <meta name="keywords" content="{{ content.meta_keywords }}">
-<link rel="canonical" href="{{ blog_origin }}{{ content.url }}">
+<link rel="canonical" href="{{ canonical_root }}{{ content.url }}">
 <meta property="og:type" content="{{ content.url == '/blog' ? 'website' : 'article' }}">
 <meta property="og:title" content="{{ content.h1 }}">
 <meta property="og:description" content="{{ content.meta_description }}">
-<meta property="og:url" content="{{ blog_origin }}{{ content.url }}">
-{% if content.url != '/blog' %}<meta property="og:image" content="{{ blog_origin }}{{ content.image_url }}">{% endif %}
+<meta property="og:url" content="{{ canonical_root }}{{ content.url }}">
+{% if content.url != '/blog' %}<meta property="og:image" content="{{ content.image_url }}">{% endif %}
 <link rel="stylesheet" href="/css/blog.css?v=1">
 {% endblock %}
 {% block body_class %}blog-layout{% endblock %}

@@ -50,6 +50,7 @@ jobs:
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/acceptance.php
       - run: docker compose -f tests/compose.yaml exec -T --user www-data php php tests/blog_regression.php
+      - run: docker compose -f tests/compose.yaml exec -T --user www-data -e DEFAULT_URI=https://preview.intercity.example/ php php tests/blog_regression.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/booking_regression.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/mail_delivery.php
       - run: docker compose -f tests/compose.yaml exec -T php php tests/fixture.php

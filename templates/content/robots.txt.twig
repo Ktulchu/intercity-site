@@ -1,3 +1,4 @@
+{% autoescape false %}
 User-agent: *
 Allow: /blog
 Disallow: /account
@@ -8,4 +9,5 @@ Disallow: /reset-password
 Disallow: /user/
 Disallow: /api/
 
-Sitemap: https://intercity44.ru/sitemap.xml
+Sitemap: {{ canonical_root }}/sitemap.xml
+{% endautoescape %}
