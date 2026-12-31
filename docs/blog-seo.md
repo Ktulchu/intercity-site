@@ -96,7 +96,7 @@ Sitemap содержит production URL списка и всех опублик�
 docker compose exec -T site_php php tools/blog-inspect.php | Set-Content -Encoding utf8 var/blog-source.json
 python -B tests/blog_browser.py
 python -B tools/blog-public-audit.py
-docker compose -f tests/compose.yaml exec -T php php tests/blog_regression.php
+docker compose -f tests/compose.yaml exec -T --user www-data php php tests/blog_regression.php
 ```
 
 Первые две команды используют только публичное содержимое локальной CMS на 8082. Последняя требует уже заполненного изолированного site_qa; тест не создаёт/изменяет схему и откатывает свои записи.
