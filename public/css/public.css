@@ -21,3 +21,11 @@ body{color:#222}.wrap{min-height:75vh}main{padding-bottom:45px}.brand-logo{width
 .booking-date-modal .btn{min-width:120px;border-radius:6px;font-weight:600}
 
 .transfer-access{padding-top:32px;padding-bottom:32px}.transfer-access-panel{background:#fff;border-radius:12px;padding:24px;margin:16px 0}.transfer-access-panel h2{font-size:22px;margin-top:0}.transfer-max-qr{display:block;width:240px;max-width:100%;margin:24px auto}.transfer-max-qr img{display:block;width:100%;height:auto}.transfer-access .btn{white-space:normal}
+
+/* Shared public footer (all guest pages). */
+.guest-layout .home-footer{min-height:260px;padding:20px 0}
+.home-footer .footer-logo{height:auto}
+.home-footer-brand p{margin-top:0}
+.home-footer-install{clear:both;text-align:right;padding-top:10px}
+.home-footer-install p:empty{display:none}
+@media(max-width:767px){.home-footer-brand>a{flex-shrink:0}.home-footer .footer-logo{display:block;height:auto}.home-footer .row>div{margin-bottom:24px}.home-footer .row>div:last-child{margin-bottom:0}.home-footer-dispatch .text-right,.home-footer-install{text-align:left}.home-footer-dispatch .pull-right{float:none!important}.home-footer ul li{padding-left:0}.home-footer-brand{display:flex;align-items:center;gap:20px}.home-footer-brand .footer-logo{width:100px}.home-footer-brand p{margin:0;font-size:14px}}
