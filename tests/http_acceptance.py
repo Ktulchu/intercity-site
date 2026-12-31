@@ -78,6 +78,9 @@ guest = Client()
 for path in ['/', '/home', '/contact', '/kontakty', '/pravila', '/ceny', '/sitemap', '/sitemap.xml', '/site/confidecial', '/signup', '/individual-transfer', '/guest/print']:
     status, body, _, headers = guest.request(path)
     check(status == 200, 'public route ' + path)
+    if path != '/sitemap.xml':
+        footer = re.search(r'<footer\b[^>]*>.*?</footer>', body, re.S)
+        check(footer is not None and 'ИП Будеева О.В.' in footer.group() and 'ИНН 442500019095' in footer.group(), 'public footer details ' + path)
     if path == '/':
         check('/css/site.css' in body and '/images/InterCity.png' in body and 'guest-layout' in body, 'legacy layout and branding')
     if path == '/sitemap.xml':
