@@ -36,7 +36,7 @@ foreach ([[3,9,10,'guest-system'],[10,10,10,'qa-partner'],[11,10,10,'qa-other'],
  $db->insert('user',['id'=>$id,'username'=>$username,'name'=>'TEST ONLY '.$id,'email'=>$username.'@example.invalid','phone'=>'+70000000000','auth_key'=>str_repeat('x',32),'password_hash'=>$hash,'status'=>$status,'role'=>$role,'price_type'=>$role===9?2:1,'created_at'=>time(),'updated_at'=>time()]);
  if ($role===10) { $db->insert('company',['user_id'=>$id,'name'=>'TEST ORGANIZATION','inn'=>'0000000000','ogrn'=>'0000000000000','price2'=>200,'price3'=>400,'price4'=>300]); }
 }
-foreach ([[1,'Москва'],[996,'Кострома'],[2530,'Ярославль']] as [$id,$name]) { $db->insert('cities',['id_city'=>$id,'city_name_ru'=>$name,'status'=>1,'city_order'=>$id]); }
+foreach ([[1,'Москва'],[990,'Волгореченск'],[991,'Галич'],[996,'Кострома'],[997,'Красное-на-Волге'],[2530,'Ярославль']] as [$id,$name]) { $db->insert('cities',['id_city'=>$id,'city_name_ru'=>$name,'status'=>1,'city_order'=>$id]); }
 $db->insert('basstop',['id_bus'=>1,'id_city'=>1,'name'=>'Тестовая остановка','status'=>1]);$db->insert('service',['id'=>1,'name'=>'Детское кресло','status'=>1]);
 foreach ([1,2] as $tier) { $db->insert('price',['city'=>996,'price_type'=>$tier,'price1'=>900,'price2'=>$tier===1?10000:11000,'price3'=>13000,'price4'=>16000,'date_start'=>1700000000,'date_end'=>2000000000,'status'=>1]); }
 $db->insert('config',['id'=>1,'name'=>'InterCity','email'=>'office@example.invalid','phone'=>'+70000000000','city'=>'Кострома','adress'=>'Тестовый адрес','geolocation'=>'','brend'=>'/images/InterCity.png','logo'=>'','description'=>'Тестовый публичный контент','politika'=>'<p>Тестовое согласие на обработку данных.</p>']);

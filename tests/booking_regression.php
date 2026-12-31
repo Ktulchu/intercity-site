@@ -28,7 +28,7 @@ foreach ([
 }
 verify(IndividualTransferTime::parse('2027-01-01T02:00')->getOffset()===10800,'Moscow timezone independent of PHP default');
 foreach (['2027-02-30T00:00','2027-01-01T24:00','2027-01-01T02:00Z',''] as $date) {reject(fn()=>$times->calculate(996,1,$date),'invalid/ambiguous flight rejected '.$date);}
-reject(fn()=>$times->calculate(2530,1,'2027-01-01T02:00'),'manual city rejected by time API service');
+reject(fn()=>$times->calculate(991,1,'2027-01-01T02:00'),'manual city rejected by time API service');
 reject(fn()=>$times->calculate(996,996,'2027-01-01T02:00'),'identical cities rejected');
 $flight=(new DateTimeImmutable('+10 days',new DateTimeZone('Europe/Moscow')))->setTime(2,0);
 $input=['city1'=>'996','city2'=>'1','price_type'=>'2','pasenger'=>'1','flight_datetime'=>$flight->format('Y-m-d\TH:i'),'air'=>'QA123','adres1'=>'TEST FROM','adres2'=>'TEST TO','person'=>'TEST','phone'=>'+70000000000','email'=>'qa@example.invalid','policy'=>'1','passengers'=>[['name'=>'TEST','passport'=>'TEST']],'out'=>'invalid client value','arrival'=>'2000-01-01T00:00','price1'=>'1'];
@@ -48,8 +48,8 @@ try {
     verify((int)$saved['datetime1']===$flight->modify('+1 hour')->getTimestamp() && (int)$saved['datetime2']===$flight->modify('+7 hours')->getTimestamp() && (int)$saved['price1']===16000 && (int)$saved['price_type']===4,'edit recalculates reverse direction, vehicle and price');
     $service=$booking->prepare($input+['services'=>[1=>'3']],$user)['values'];
     verify($service['price1']===$prepared['price1'] && unserialize($service['service'])===['Детское кресло'=>3],'additional services are stored without unconfigured surcharge, as in CRM');
-    $db->insert('price',['city'=>2530,'price_type'=>1,'price2'=>12000,'price3'=>14000,'price4'=>17000,'date_start'=>1700000000,'date_end'=>2000000000,'status'=>1]);
-    $manual=array_replace($input,['city1'=>'2530','out'=>$flight->modify('-8 hours')->format('Y-m-d\TH:i'),'arrival'=>$flight->modify('-2 hours')->format('Y-m-d\TH:i')]);
+    $db->insert('price',['city'=>991,'price_type'=>1,'price2'=>12000,'price3'=>14000,'price4'=>17000,'date_start'=>1700000000,'date_end'=>2000000000,'status'=>1]);
+    $manual=array_replace($input,['city1'=>'991','out'=>$flight->modify('-8 hours')->format('Y-m-d\TH:i'),'arrival'=>$flight->modify('-2 hours')->format('Y-m-d\TH:i')]);
     $manualValues=$booking->prepare($manual,$user)['values'];
     verify($manualValues['datetime1']===$flight->modify('-8 hours')->getTimestamp() && $manualValues['price1']===12000,'manual route retains submitted time and its own tariff');
     foreach ([['out'=>''],['arrival'=>$manual['out']],['out'=>'2000-01-01T00:00'],['city1'=>'999999']] as $invalid) {reject(fn()=>$booking->prepare(array_replace($manual,$invalid),$user),'invalid manual route/time rejected '.json_encode($invalid));}
