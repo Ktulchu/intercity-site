@@ -79,6 +79,7 @@ for path in ['/', '/home', '/contact', '/kontakty', '/pravila', '/ceny', '/sitem
     status, body, _, headers = guest.request(path)
     check(status == 200, 'public route ' + path)
     if path != '/sitemap.xml':
+        check('<a class="navbar-brand" href="/">InterCity</a>' in body, 'fixed public menu brand ' + path)
         footer = re.search(r'<footer\b[^>]*>.*?</footer>', body, re.S)
         check(footer is not None and 'ИП Будеева О.В.' in footer.group() and 'ИНН 442500019095' in footer.group(), 'public footer details ' + path)
     if path == '/':
