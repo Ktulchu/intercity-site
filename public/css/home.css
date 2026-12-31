@@ -22,11 +22,6 @@
 .home-login-actions .btn{min-width:110px}
 .home-register{margin:20px 0 0}
 .home-business a{color:#78500a;text-decoration:underline}
-.guest-layout .home-footer{min-height:260px;padding:20px 0}
-.home-footer .footer-logo{height:auto}
-.home-footer-brand p{margin-top:0}
-.home-footer-install{clear:both;text-align:right;padding-top:10px}
-.home-footer-install p:empty{display:none}
 /* Mobile home: let the background follow the full content height. */
 @media(max-width:767px){
   .home-page .wrap{height:auto;background-attachment:scroll}
@@ -34,8 +29,6 @@
   .home-page .header .pt-30{padding-top:0}
   .home-page .header-phones{margin-bottom:0}
   .home-page .header .brand-logo{display:block;width:90px;height:auto}
-  .home-page .home-footer-brand>a{flex-shrink:0}
-  .home-page .home-footer .footer-logo{display:block;height:auto}
 }
 @media(max-width:991px) and (min-width:768px){.home-max{gap:18px}.home-qr{flex-basis:180px}.home-access{padding:24px 20px}.home-access h2{font-size:20px}}
-@media(max-width:767px){.home-access{padding:22px 16px;margin-top:12px;margin-bottom:16px}.home-access h1{font-size:25px;margin-bottom:20px}.home-tabs{gap:0;margin-bottom:22px}.home-tabs button{padding:12px 6px;font-size:14px}.home-max{flex-direction:column;gap:22px;padding-top:0}.home-max-copy{order:-1;width:100%}.home-max-copy .btn{display:block}.home-qr{flex-basis:auto;width:220px}.home-access [role="tabpanel"]{min-height:0}.home-footer .row>div{margin-bottom:24px}.home-footer .row>div:last-child{margin-bottom:0}.home-footer-dispatch .text-right,.home-footer-install{text-align:left}.home-footer-dispatch .pull-right{float:none!important}.home-footer ul li{padding-left:0}.home-footer-brand{display:flex;align-items:center;gap:20px}.home-footer-brand .footer-logo{width:100px}.home-footer-brand p{margin:0;font-size:14px}}
+@media(max-width:767px){.home-access{padding:22px 16px;margin-top:12px;margin-bottom:16px}.home-access h1{font-size:25px;margin-bottom:20px}.home-tabs{gap:0;margin-bottom:22px}.home-tabs button{padding:12px 6px;font-size:14px}.home-max{flex-direction:column;gap:22px;padding-top:0}.home-max-copy{order:-1;width:100%}.home-max-copy .btn{display:block}.home-qr{flex-basis:auto;width:220px}.home-access [role="tabpanel"]{min-height:0}}
